@@ -130,12 +130,12 @@ public class Screens {
             addSearchButton(panel, frame, "Manage Items", user);
             addClaimsButton(panel, frame, user);
             addReportsButton(panel, frame, user);
-        } else {
-            addMenuButton(panel, frame, "My Reports");
         }
         JButton logoutButton = new JButton("Log Out");
         logoutButton.addActionListener(event -> {
-            frame.dispose();
+            for (java.awt.Window window : java.awt.Window.getWindows()) {
+                window.dispose();
+            }
             showLoginWindow();
         });
         panel.add(logoutButton);
@@ -216,13 +216,6 @@ public class Screens {
             showMessage(frame, "Unable to load reports: " + exception.getMessage(),
                     JOptionPane.ERROR_MESSAGE);
         }
-    }
-
-    private static void addMenuButton(JPanel panel, JFrame frame, String label) {
-        JButton button = new JButton(label);
-        button.addActionListener(event -> showMessage(frame,
-                label + " is not available yet.", JOptionPane.INFORMATION_MESSAGE));
-        panel.add(button);
     }
 
     private static void showReportWindow(JFrame parent, String reportType, String[] user) {
