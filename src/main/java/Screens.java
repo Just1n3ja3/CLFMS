@@ -122,11 +122,11 @@ public class Screens {
         JLabel greeting = new JLabel("Welcome, " + user[Auth.USER_FULL_NAME]
                 + " (" + user[Auth.USER_ROLE] + ")", SwingConstants.CENTER);
         panel.add(greeting);
-        addSearchButton(panel, frame, user);
+        addSearchButton(panel, frame, "Search Items", user);
         addReportButton(panel, frame, "Report Lost Item", "LOST", user);
         addReportButton(panel, frame, "Report Found Item", "FOUND", user);
         if (Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE])) {
-            addMenuButton(panel, frame, "Manage Items");
+            addSearchButton(panel, frame, "Manage Items", user);
             addMenuButton(panel, frame, "Review Claims");
             addMenuButton(panel, frame, "View Reports");
         } else {
@@ -148,8 +148,8 @@ public class Screens {
         panel.add(button);
     }
 
-    private static void addSearchButton(JPanel panel, JFrame frame, String[] user) {
-        JButton button = new JButton("Search Items");
+    private static void addSearchButton(JPanel panel, JFrame frame, String label, String[] user) {
+        JButton button = new JButton(label);
         button.addActionListener(event -> showSearchWindow(frame, user));
         panel.add(button);
     }
@@ -198,17 +198,45 @@ public class Screens {
                 new String[] {FILTER_ALL, "LOST", "FOUND"});
         JComboBox<String> statusField = new JComboBox<>(
                 new String[] {FILTER_ALL, "LOST", "FOUND", "CLAIMED", "UNRESOLVED"});
-        JTable table = createSearchTable(Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]));
+        boolean isAdmin = Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]);
+        JTable table = createSearchTable(isAdmin);
         JPanel filters = createSearchFilters(frame, user, keywordField, categoryField,
                 locationField, dateField, reportTypeField, statusField, table);
         JPanel panel = new JPanel(new BorderLayout(8, 8));
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 12, 12, 12));
         panel.add(filters, BorderLayout.NORTH);
         panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        if (isAdmin) {
+            addAdminItemActions(panel, frame, user, keywordField, categoryField,
+                    locationField, dateField, reportTypeField, statusField, table);
+        }
         showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
         frame.setLocationRelativeTo(parent);
         searchItems(frame, user, keywordField, categoryField, locationField,
                 dateField, reportTypeField, statusField, table);
+    }
+
+    private static void addAdminItemActions(JPanel panel, JFrame frame, String[] user,
+                                            JTextField keywordField,
+                                            JComboBox<String> categoryField,
+                                            JTextField locationField, JTextField dateField,
+                                            JComboBox<String> reportTypeField,
+                                            JComboBox<String> statusField, JTable table) {
+        JPanel actions = new JPanel(new GridLayout(1, 3, 8, 8));
+        JButton editButton = new JButton("Edit");
+        JButton deleteButton = new JButton("Delete");
+        JButton statusButton = new JButton("Change Status");
+        editButton.addActionListener(event -> editSelectedItem(frame, user, keywordField,
+                categoryField, locationField, dateField, reportTypeField, statusField, table));
+        deleteButton.addActionListener(event -> deleteSelectedItem(frame, user, keywordField,
+                categoryField, locationField, dateField, reportTypeField, statusField, table));
+        statusButton.addActionListener(event -> changeSelectedItemStatus(
+                frame, user, keywordField, categoryField, locationField, dateField,
+                reportTypeField, statusField, table));
+        actions.add(editButton);
+        actions.add(deleteButton);
+        actions.add(statusButton);
+        panel.add(actions, BorderLayout.SOUTH);
     }
 
     private static JPanel createSearchFilters(JFrame frame, String[] user,
@@ -313,6 +341,229 @@ public class Screens {
         categories[0] = FILTER_ALL;
         System.arraycopy(ITEM_CATEGORIES, 0, categories, 1, ITEM_CATEGORIES.length);
         return categories;
+    }
+
+    private static void editSelectedItem(JFrame parent, String[] user,
+                                         JTextField keywordField,
+                                         JComboBox<String> categoryField,
+                                         JTextField locationField, JTextField dateField,
+                                         JComboBox<String> reportTypeField,
+                                         JComboBox<String> statusField, JTable table) {
+        String[] item = getSelectedItem(parent, table);
+        if (item != null) {
+            showEditWindow(parent, user, item, keywordField, categoryField,
+                    locationField, dateField, reportTypeField, statusField, table);
+        }
+    }
+
+    private static void showEditWindow(JFrame parent, String[] user, String[] item,
+                                       JTextField keywordField,
+                                       JComboBox<String> filterCategoryField,
+                                       JTextField filterLocationField,
+                                       JTextField filterDateField,
+                                       JComboBox<String> filterReportTypeField,
+                                       JComboBox<String> filterStatusField, JTable table) {
+        JFrame frame = new JFrame("Edit Item");
+        JTextField nameField = new JTextField(item[Items.COL_NAME]);
+        JComboBox<String> categoryField = new JComboBox<>(ITEM_CATEGORIES);
+        categoryField.setSelectedItem(item[Items.COL_CATEGORY]);
+        JTextArea descriptionField = new JTextArea(item[Items.COL_DESCRIPTION], 4, 20);
+        JTextField locationField = new JTextField(item[Items.COL_LOCATION]);
+        JTextField dateField = new JTextField(item[Items.COL_ITEM_DATE]);
+        JTextField privateDetailField = new JTextField(item[Items.COL_PRIVATE_DETAIL]);
+        JPanel panel = createFormPanel();
+        panel.add(new JLabel("Report type:"));
+        panel.add(new JLabel(item[Items.COL_REPORT_TYPE]));
+        panel.add(new JLabel("Status (unchanged):"));
+        panel.add(new JLabel(item[Items.COL_STATUS]));
+        panel.add(new JLabel("Name:"));
+        panel.add(nameField);
+        panel.add(new JLabel("Category:"));
+        panel.add(categoryField);
+        panel.add(new JLabel("Description:"));
+        panel.add(new JScrollPane(descriptionField));
+        panel.add(new JLabel("Location:"));
+        panel.add(locationField);
+        panel.add(new JLabel("Date (YYYY-MM-DD):"));
+        panel.add(dateField);
+        panel.add(new JLabel("Private detail:"));
+        panel.add(privateDetailField);
+        addEditButtons(panel, frame, parent, user, item, nameField, categoryField,
+                descriptionField, locationField, dateField, privateDetailField,
+                keywordField, filterCategoryField, filterLocationField, filterDateField,
+                filterReportTypeField, filterStatusField, table);
+        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
+        frame.setLocationRelativeTo(parent);
+    }
+
+    private static void addEditButtons(JPanel panel, JFrame frame, JFrame parent,
+                                       String[] user, String[] item, JTextField nameField,
+                                       JComboBox<String> categoryField,
+                                       JTextArea descriptionField, JTextField locationField,
+                                       JTextField dateField, JTextField privateDetailField,
+                                       JTextField keywordField,
+                                       JComboBox<String> filterCategoryField,
+                                       JTextField filterLocationField, JTextField filterDateField,
+                                       JComboBox<String> filterReportTypeField,
+                                       JComboBox<String> filterStatusField, JTable table) {
+        JButton saveButton = new JButton("Save Changes");
+        JButton cancelButton = new JButton("Cancel");
+        saveButton.addActionListener(event -> saveItemEdit(frame, parent, user, item,
+                nameField, categoryField, descriptionField, locationField, dateField,
+                privateDetailField, keywordField, filterCategoryField, filterLocationField,
+                filterDateField, filterReportTypeField, filterStatusField, table));
+        cancelButton.addActionListener(event -> frame.dispose());
+        panel.add(saveButton);
+        panel.add(cancelButton);
+    }
+
+    private static void saveItemEdit(JFrame frame, JFrame parent, String[] user, String[] item,
+                                     JTextField nameField, JComboBox<String> categoryField,
+                                     JTextArea descriptionField, JTextField locationField,
+                                     JTextField dateField, JTextField privateDetailField,
+                                     JTextField keywordField,
+                                     JComboBox<String> filterCategoryField,
+                                     JTextField filterLocationField, JTextField filterDateField,
+                                     JComboBox<String> filterReportTypeField,
+                                     JComboBox<String> filterStatusField, JTable table) {
+        String result;
+        try {
+            result = Items.editItem(Integer.parseInt(item[Items.COL_ID]), nameField.getText(),
+                    (String) categoryField.getSelectedItem(), descriptionField.getText(),
+                    locationField.getText(), dateField.getText(), privateDetailField.getText(),
+                    Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]));
+        } catch (SQLException | NumberFormatException exception) {
+            showMessage(frame, "Unable to edit item: " + exception.getMessage(),
+                    JOptionPane.ERROR_MESSAGE);
+            refreshSearch(parent, user, keywordField, filterCategoryField, filterLocationField,
+                    filterDateField, filterReportTypeField, filterStatusField, table);
+            return;
+        }
+        showItemActionResult(frame, "edit", result);
+        refreshSearch(parent, user, keywordField, filterCategoryField, filterLocationField,
+                filterDateField, filterReportTypeField, filterStatusField, table);
+        if (Items.RESULT_SUCCESS.equals(result)) {
+            frame.dispose();
+        }
+    }
+
+    private static void deleteSelectedItem(JFrame frame, String[] user,
+                                           JTextField keywordField,
+                                           JComboBox<String> categoryField,
+                                           JTextField locationField, JTextField dateField,
+                                           JComboBox<String> reportTypeField,
+                                           JComboBox<String> statusField, JTable table) {
+        String[] item = getSelectedItem(frame, table);
+        if (item == null || JOptionPane.showConfirmDialog(frame,
+                "Delete \"" + item[Items.COL_NAME] + "\"?",
+                "Confirm Delete", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return;
+        }
+        String result;
+        try {
+            result = Items.deleteItem(Integer.parseInt(item[Items.COL_ID]),
+                    Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]));
+        } catch (SQLException | NumberFormatException exception) {
+            showMessage(frame, "Unable to delete item: " + exception.getMessage(),
+                    JOptionPane.ERROR_MESSAGE);
+            refreshSearch(frame, user, keywordField, categoryField, locationField,
+                    dateField, reportTypeField, statusField, table);
+            return;
+        }
+        showItemActionResult(frame, "delete", result);
+        refreshSearch(frame, user, keywordField, categoryField, locationField,
+                dateField, reportTypeField, statusField, table);
+    }
+
+    private static void changeSelectedItemStatus(JFrame frame, String[] user,
+                                                 JTextField keywordField,
+                                                 JComboBox<String> categoryField,
+                                                 JTextField locationField, JTextField dateField,
+                                                 JComboBox<String> reportTypeField,
+                                                 JComboBox<String> statusField, JTable table) {
+        String[] item = getSelectedItem(frame, table);
+        if (item == null) {
+            return;
+        }
+        if ("CLAIMED".equals(item[Items.COL_STATUS])) {
+            showItemActionResult(frame, "status", Items.RESULT_CLAIMED);
+            refreshSearch(frame, user, keywordField, categoryField, locationField,
+                    dateField, reportTypeField, statusField, table);
+            return;
+        }
+        String[] allowedStatuses = {"LOST", "FOUND", "UNRESOLVED"};
+        String selectedStatus = (String) JOptionPane.showInputDialog(frame,
+                "Select the new status:", "Change Status", JOptionPane.QUESTION_MESSAGE,
+                null, allowedStatuses, item[Items.COL_STATUS]);
+        if (selectedStatus == null) {
+            return;
+        }
+        String result;
+        try {
+            result = Items.changeStatus(Integer.parseInt(item[Items.COL_ID]), selectedStatus,
+                    Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]));
+        } catch (SQLException | NumberFormatException exception) {
+            showMessage(frame, "Unable to change status: " + exception.getMessage(),
+                    JOptionPane.ERROR_MESSAGE);
+            refreshSearch(frame, user, keywordField, categoryField, locationField,
+                    dateField, reportTypeField, statusField, table);
+            return;
+        }
+        showItemActionResult(frame, "status", result);
+        refreshSearch(frame, user, keywordField, categoryField, locationField,
+                dateField, reportTypeField, statusField, table);
+    }
+
+    private static String[] getSelectedItem(JFrame frame, JTable table) {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow < 0) {
+            showMessage(frame, "Select an item first.", JOptionPane.ERROR_MESSAGE);
+            return null;
+        }
+        int modelRow = table.convertRowIndexToModel(selectedRow);
+        String[] item = new String[Items.COL_PRIVATE_DETAIL + 1];
+        for (int column = 0; column < item.length; column++) {
+            item[column] = String.valueOf(table.getModel().getValueAt(modelRow, column));
+        }
+        return item;
+    }
+
+    private static void showItemActionResult(JFrame frame, String action, String result) {
+        if (Items.RESULT_SUCCESS.equals(result)) {
+            String message = "edit".equals(action) ? "Item updated."
+                    : "delete".equals(action) ? "Item deleted." : "Item status updated.";
+            showMessage(frame, message, JOptionPane.INFORMATION_MESSAGE);
+        } else if (Items.RESULT_EMPTY.equals(result)) {
+            showMessage(frame, "All fields are required.", JOptionPane.ERROR_MESSAGE);
+        } else if (Items.RESULT_INVALID_DATE.equals(result)) {
+            showMessage(frame, "Enter a valid date in YYYY-MM-DD format.",
+                    JOptionPane.ERROR_MESSAGE);
+        } else if (Items.RESULT_FUTURE_DATE.equals(result)) {
+            showMessage(frame, "The item date cannot be in the future.",
+                    JOptionPane.ERROR_MESSAGE);
+        } else if (Items.RESULT_FORBIDDEN.equals(result)) {
+            showMessage(frame, "Only admins can perform this action.", JOptionPane.ERROR_MESSAGE);
+        } else if (Items.RESULT_NOT_FOUND.equals(result)) {
+            showMessage(frame, "The item no longer exists.", JOptionPane.ERROR_MESSAGE);
+        } else if (Items.RESULT_HAS_CLAIM.equals(result)) {
+            showMessage(frame, "An item with a claim cannot be deleted.",
+                    JOptionPane.ERROR_MESSAGE);
+        } else if (Items.RESULT_CLAIMED.equals(result)) {
+            showMessage(frame, "A CLAIMED item's status cannot be changed.",
+                    JOptionPane.ERROR_MESSAGE);
+        } else if (Items.RESULT_INVALID_STATUS.equals(result)) {
+            showMessage(frame, "Status must be LOST, FOUND, or UNRESOLVED.",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static void refreshSearch(JFrame frame, String[] user, JTextField keywordField,
+                                      JComboBox<String> categoryField,
+                                      JTextField locationField, JTextField dateField,
+                                      JComboBox<String> reportTypeField,
+                                      JComboBox<String> statusField, JTable table) {
+        searchItems(frame, user, keywordField, categoryField, locationField,
+                dateField, reportTypeField, statusField, table);
     }
 
     private static void addReportFormButtons(JPanel panel, JFrame frame, String reportType,

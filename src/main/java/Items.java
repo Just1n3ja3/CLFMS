@@ -13,6 +13,11 @@ public class Items {
     static final String RESULT_INVALID_DATE = "INVALID_DATE";
     static final String RESULT_FUTURE_DATE = "FUTURE_DATE";
     static final String RESULT_INVALID_TYPE = "INVALID_TYPE";
+    static final String RESULT_FORBIDDEN = "FORBIDDEN";
+    static final String RESULT_NOT_FOUND = "NOT_FOUND";
+    static final String RESULT_HAS_CLAIM = "HAS_CLAIM";
+    static final String RESULT_CLAIMED = "CLAIMED";
+    static final String RESULT_INVALID_STATUS = "INVALID_STATUS";
     static final int COL_ID = 0;
     static final int COL_REPORT_TYPE = 1;
     static final int COL_NAME = 2;
@@ -26,9 +31,10 @@ public class Items {
     public static String addItem(String reportType, String name, String category,
                                  String description, String location, String itemDate,
                                  String privateDetail, int reportedBy) throws SQLException {
-        if (isEmpty(name) || isEmpty(category) || isEmpty(description)
-                || isEmpty(location) || isEmpty(itemDate) || isEmpty(privateDetail)) {
-            return RESULT_EMPTY;
+        String validationResult = validateRequiredFields(name, category, description,
+                location, itemDate, privateDetail);
+        if (!RESULT_SUCCESS.equals(validationResult)) {
+            return validationResult;
         }
         if (!"LOST".equals(reportType) && !"FOUND".equals(reportType)) {
             return RESULT_INVALID_TYPE;
@@ -56,6 +62,141 @@ public class Items {
             statement.setString(8, privateDetail.trim());
             statement.setInt(9, reportedBy);
             statement.executeUpdate();
+        }
+        return RESULT_SUCCESS;
+    }
+
+    public static String editItem(int itemId, String name, String category,
+                                  String description, String location, String itemDate,
+                                  String privateDetail, boolean isAdmin) throws SQLException {
+        if (!isAdmin) {
+            return RESULT_FORBIDDEN;
+        }
+        String validationResult = validateRequiredFields(name, category, description,
+                location, itemDate, privateDetail);
+        if (!RESULT_SUCCESS.equals(validationResult)) {
+            return validationResult;
+        }
+        String dateResult = validateDate(itemDate);
+        if (!RESULT_SUCCESS.equals(dateResult)) {
+            return dateResult;
+        }
+        String sql = """
+                UPDATE items
+                SET name = ?, category = ?, description = ?, location = ?,
+                    item_date = ?, private_detail = ?
+                WHERE id = ?
+                """;
+        try (Connection connection = Database.openConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name.trim());
+            statement.setString(2, category.trim());
+            statement.setString(3, description.trim());
+            statement.setString(4, location.trim());
+            statement.setString(5, itemDate);
+            statement.setString(6, privateDetail.trim());
+            statement.setInt(7, itemId);
+            if (statement.executeUpdate() == 0) {
+                return RESULT_NOT_FOUND;
+            }
+        }
+        return RESULT_SUCCESS;
+    }
+
+    public static String deleteItem(int itemId, boolean isAdmin) throws SQLException {
+        if (!isAdmin) {
+            return RESULT_FORBIDDEN;
+        }
+        String deleteSql = """
+                DELETE FROM items
+                WHERE id = ? AND NOT EXISTS (
+                    SELECT 1 FROM claims WHERE claims.item_id = items.id
+                )
+                """;
+        try (Connection connection = Database.openConnection();
+             PreparedStatement statement = connection.prepareStatement(deleteSql)) {
+            statement.setInt(1, itemId);
+            if (statement.executeUpdate() > 0) {
+                return RESULT_SUCCESS;
+            }
+            return getDeleteResult(connection, itemId);
+        }
+    }
+
+    public static String changeStatus(int itemId, String status, boolean isAdmin)
+            throws SQLException {
+        if (!isAdmin) {
+            return RESULT_FORBIDDEN;
+        }
+        if (!isChangeableStatus(status)) {
+            return RESULT_INVALID_STATUS;
+        }
+        String updateSql = """
+                UPDATE items
+                SET status = ?
+                WHERE id = ? AND status <> 'CLAIMED'
+                """;
+        try (Connection connection = Database.openConnection();
+             PreparedStatement statement = connection.prepareStatement(updateSql)) {
+            statement.setString(1, status);
+            statement.setInt(2, itemId);
+            if (statement.executeUpdate() > 0) {
+                return RESULT_SUCCESS;
+            }
+            return getStatusChangeResult(connection, itemId, status);
+        }
+    }
+
+    private static String getDeleteResult(Connection connection, int itemId)
+            throws SQLException {
+        String sql = """
+                SELECT EXISTS (SELECT 1 FROM items WHERE id = ?),
+                       EXISTS (SELECT 1 FROM claims WHERE item_id = ?)
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, itemId);
+            statement.setInt(2, itemId);
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next() && result.getInt(1) == 1) {
+                    return result.getInt(2) == 1 ? RESULT_HAS_CLAIM : RESULT_NOT_FOUND;
+                }
+            }
+        }
+        return RESULT_NOT_FOUND;
+    }
+
+    private static String getStatusChangeResult(Connection connection, int itemId,
+                                                String requestedStatus) throws SQLException {
+        String sql = "SELECT status FROM items WHERE id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, itemId);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    return RESULT_NOT_FOUND;
+                }
+                String currentStatus = result.getString(1);
+                if ("CLAIMED".equals(currentStatus)) {
+                    return RESULT_CLAIMED;
+                }
+                if (requestedStatus.equals(currentStatus)) {
+                    return RESULT_SUCCESS;
+                }
+            }
+        }
+        return RESULT_NOT_FOUND;
+    }
+
+    private static boolean isChangeableStatus(String status) {
+        return "LOST".equals(status) || "FOUND".equals(status)
+                || "UNRESOLVED".equals(status);
+    }
+
+    private static String validateRequiredFields(String name, String category,
+                                                 String description, String location,
+                                                 String itemDate, String privateDetail) {
+        if (isEmpty(name) || isEmpty(category) || isEmpty(description)
+                || isEmpty(location) || isEmpty(itemDate) || isEmpty(privateDetail)) {
+            return RESULT_EMPTY;
         }
         return RESULT_SUCCESS;
     }
