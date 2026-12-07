@@ -1,12 +1,16 @@
 import java.awt.GridLayout;
 import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import javax.swing.JComboBox;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 
@@ -109,7 +113,8 @@ public class Screens {
                 + " (" + user[Auth.USER_ROLE] + ")", SwingConstants.CENTER);
         panel.add(greeting);
         addMenuButton(panel, frame, "Browse Items");
-        addMenuButton(panel, frame, "Report Lost or Found Item");
+        addReportButton(panel, frame, "Report Lost Item", "LOST", user);
+        addReportButton(panel, frame, "Report Found Item", "FOUND", user);
         if (Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE])) {
             addMenuButton(panel, frame, "Manage Items");
             addMenuButton(panel, frame, "Review Claims");
@@ -126,11 +131,97 @@ public class Screens {
         showFrame(frame, panel, JFrame.EXIT_ON_CLOSE);
     }
 
+    private static void addReportButton(JPanel panel, JFrame frame, String label,
+                                        String reportType, String[] user) {
+        JButton button = new JButton(label);
+        button.addActionListener(event -> showReportWindow(frame, reportType, user));
+        panel.add(button);
+    }
+
     private static void addMenuButton(JPanel panel, JFrame frame, String label) {
         JButton button = new JButton(label);
         button.addActionListener(event -> showMessage(frame,
                 label + " is not available yet.", JOptionPane.INFORMATION_MESSAGE));
         panel.add(button);
+    }
+
+    private static void showReportWindow(JFrame parent, String reportType, String[] user) {
+        JFrame frame = new JFrame("Report " + reportType + " Item");
+        JTextField nameField = new JTextField();
+        JComboBox<String> categoryField = new JComboBox<>(new String[] {
+                "Electronics", "ID/Cards", "Bags", "Clothing",
+                "Books/School Supplies", "Keys", "Money/Wallet", "Others"
+        });
+        JTextArea descriptionField = new JTextArea(4, 20);
+        JTextField locationField = new JTextField();
+        JTextField dateField = new JTextField(LocalDate.now().toString());
+        JTextField privateDetailField = new JTextField();
+        JPanel panel = createFormPanel();
+        panel.add(new JLabel("Name:"));
+        panel.add(nameField);
+        panel.add(new JLabel("Category:"));
+        panel.add(categoryField);
+        panel.add(new JLabel("Description:"));
+        panel.add(new JScrollPane(descriptionField));
+        panel.add(new JLabel("Location:"));
+        panel.add(locationField);
+        panel.add(new JLabel("Date (YYYY-MM-DD):"));
+        panel.add(dateField);
+        panel.add(new JLabel("Private detail:"));
+        panel.add(privateDetailField);
+        addReportFormButtons(panel, frame, reportType, user, nameField,
+                categoryField, descriptionField, locationField, dateField, privateDetailField);
+        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
+        frame.setLocationRelativeTo(parent);
+    }
+
+    private static void addReportFormButtons(JPanel panel, JFrame frame, String reportType,
+                                             String[] user, JTextField nameField,
+                                             JComboBox<String> categoryField,
+                                             JTextArea descriptionField,
+                                             JTextField locationField, JTextField dateField,
+                                             JTextField privateDetailField) {
+        JButton saveButton = new JButton("Save Report");
+        JButton cancelButton = new JButton("Cancel");
+        saveButton.addActionListener(event -> saveReport(frame, reportType, user,
+                nameField, categoryField, descriptionField, locationField,
+                dateField, privateDetailField));
+        cancelButton.addActionListener(event -> frame.dispose());
+        panel.add(saveButton);
+        panel.add(cancelButton);
+    }
+
+    private static void saveReport(JFrame frame, String reportType, String[] user,
+                                   JTextField nameField, JComboBox<String> categoryField,
+                                   JTextArea descriptionField, JTextField locationField,
+                                   JTextField dateField, JTextField privateDetailField) {
+        try {
+            String result = Items.addItem(reportType, nameField.getText(),
+                    (String) categoryField.getSelectedItem(), descriptionField.getText(),
+                    locationField.getText(), dateField.getText(),
+                    privateDetailField.getText(), Integer.parseInt(user[Auth.USER_ID]));
+            showReportResult(frame, result);
+        } catch (SQLException | NumberFormatException exception) {
+            showMessage(frame, "Unable to save report: " + exception.getMessage(),
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static void showReportResult(JFrame frame, String result) {
+        if (Items.RESULT_SUCCESS.equals(result)) {
+            showMessage(frame, "Item report saved.", JOptionPane.INFORMATION_MESSAGE);
+            frame.dispose();
+        } else if (Items.RESULT_EMPTY.equals(result)) {
+            showMessage(frame, "All fields are required.", JOptionPane.ERROR_MESSAGE);
+        } else if (Items.RESULT_INVALID_DATE.equals(result)) {
+            showMessage(frame, "Enter a valid date in YYYY-MM-DD format.",
+                    JOptionPane.ERROR_MESSAGE);
+        } else if (Items.RESULT_FUTURE_DATE.equals(result)) {
+            showMessage(frame, "The item date cannot be in the future.",
+                    JOptionPane.ERROR_MESSAGE);
+        } else {
+            showMessage(frame, "Invalid report type.", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private static JPanel createFormPanel() {
