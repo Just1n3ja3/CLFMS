@@ -129,7 +129,7 @@ public class Screens {
         if (Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE])) {
             addSearchButton(panel, frame, "Manage Items", user);
             addClaimsButton(panel, frame, user);
-            addMenuButton(panel, frame, "View Reports");
+            addReportsButton(panel, frame, user);
         } else {
             addMenuButton(panel, frame, "My Reports");
         }
@@ -159,6 +159,63 @@ public class Screens {
         JButton button = new JButton("Review Claims");
         button.addActionListener(event -> showClaimsWindow(frame, user));
         panel.add(button);
+    }
+
+    private static void addReportsButton(JPanel panel, JFrame frame, String[] user) {
+        JButton button = new JButton("View Reports");
+        button.addActionListener(event -> showReportsWindow(frame, user));
+        panel.add(button);
+    }
+
+    private static void showReportsWindow(JFrame parent, String[] user) {
+        if (!Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE])) {
+            showMessage(parent, "Only admins can view reports.", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        JFrame frame = new JFrame("CLFMS - Item Reports");
+        JLabel totalCount = new JLabel("0");
+        JLabel lostCount = new JLabel("0");
+        JLabel foundCount = new JLabel("0");
+        JLabel claimedCount = new JLabel("0");
+        JLabel unresolvedCount = new JLabel("0");
+        JPanel panel = createFormPanel();
+        panel.add(new JLabel("Total reports:"));
+        panel.add(totalCount);
+        panel.add(new JLabel("LOST:"));
+        panel.add(lostCount);
+        panel.add(new JLabel("FOUND:"));
+        panel.add(foundCount);
+        panel.add(new JLabel("CLAIMED:"));
+        panel.add(claimedCount);
+        panel.add(new JLabel("UNRESOLVED:"));
+        panel.add(unresolvedCount);
+        JButton refreshButton = new JButton("Refresh");
+        refreshButton.addActionListener(event -> refreshReportCounts(frame, user,
+                totalCount, lostCount, foundCount, claimedCount, unresolvedCount));
+        panel.add(refreshButton);
+        panel.add(new JLabel());
+        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
+        frame.setLocationRelativeTo(parent);
+        refreshReportCounts(frame, user, totalCount, lostCount, foundCount,
+                claimedCount, unresolvedCount);
+    }
+
+    private static void refreshReportCounts(JFrame frame, String[] user,
+                                            JLabel totalCount, JLabel lostCount,
+                                            JLabel foundCount, JLabel claimedCount,
+                                            JLabel unresolvedCount) {
+        try {
+            String[] counts = Reports.getItemCounts(
+                    Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]));
+            totalCount.setText(counts[Reports.COL_TOTAL]);
+            lostCount.setText(counts[Reports.COL_LOST]);
+            foundCount.setText(counts[Reports.COL_FOUND]);
+            claimedCount.setText(counts[Reports.COL_CLAIMED]);
+            unresolvedCount.setText(counts[Reports.COL_UNRESOLVED]);
+        } catch (SQLException | SecurityException exception) {
+            showMessage(frame, "Unable to load reports: " + exception.getMessage(),
+                    JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private static void addMenuButton(JPanel panel, JFrame frame, String label) {
