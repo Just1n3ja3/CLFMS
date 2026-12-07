@@ -1,7 +1,9 @@
+import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import javax.swing.JComboBox;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -10,11 +12,19 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.table.DefaultTableModel;
 
 public class Screens {
+    private static final String FILTER_ALL = "All";
+    private static final String[] ITEM_CATEGORIES = {
+            "Electronics", "ID/Cards", "Bags", "Clothing",
+            "Books/School Supplies", "Keys", "Money/Wallet", "Others"
+    };
+
     public static void showLoginWindow() {
         JFrame frame = new JFrame("CLFMS - Login");
         JTextField usernameField = new JTextField();
@@ -112,7 +122,7 @@ public class Screens {
         JLabel greeting = new JLabel("Welcome, " + user[Auth.USER_FULL_NAME]
                 + " (" + user[Auth.USER_ROLE] + ")", SwingConstants.CENTER);
         panel.add(greeting);
-        addMenuButton(panel, frame, "Browse Items");
+        addSearchButton(panel, frame, user);
         addReportButton(panel, frame, "Report Lost Item", "LOST", user);
         addReportButton(panel, frame, "Report Found Item", "FOUND", user);
         if (Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE])) {
@@ -138,6 +148,12 @@ public class Screens {
         panel.add(button);
     }
 
+    private static void addSearchButton(JPanel panel, JFrame frame, String[] user) {
+        JButton button = new JButton("Search Items");
+        button.addActionListener(event -> showSearchWindow(frame, user));
+        panel.add(button);
+    }
+
     private static void addMenuButton(JPanel panel, JFrame frame, String label) {
         JButton button = new JButton(label);
         button.addActionListener(event -> showMessage(frame,
@@ -148,10 +164,7 @@ public class Screens {
     private static void showReportWindow(JFrame parent, String reportType, String[] user) {
         JFrame frame = new JFrame("Report " + reportType + " Item");
         JTextField nameField = new JTextField();
-        JComboBox<String> categoryField = new JComboBox<>(new String[] {
-                "Electronics", "ID/Cards", "Bags", "Clothing",
-                "Books/School Supplies", "Keys", "Money/Wallet", "Others"
-        });
+        JComboBox<String> categoryField = new JComboBox<>(ITEM_CATEGORIES);
         JTextArea descriptionField = new JTextArea(4, 20);
         JTextField locationField = new JTextField();
         JTextField dateField = new JTextField(LocalDate.now().toString());
@@ -173,6 +186,133 @@ public class Screens {
                 categoryField, descriptionField, locationField, dateField, privateDetailField);
         showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
         frame.setLocationRelativeTo(parent);
+    }
+
+    private static void showSearchWindow(JFrame parent, String[] user) {
+        JFrame frame = new JFrame("CLFMS - Search Items");
+        JTextField keywordField = new JTextField();
+        JComboBox<String> categoryField = new JComboBox<>(searchCategories());
+        JTextField locationField = new JTextField();
+        JTextField dateField = new JTextField();
+        JComboBox<String> reportTypeField = new JComboBox<>(
+                new String[] {FILTER_ALL, "LOST", "FOUND"});
+        JComboBox<String> statusField = new JComboBox<>(
+                new String[] {FILTER_ALL, "LOST", "FOUND", "CLAIMED", "UNRESOLVED"});
+        JTable table = createSearchTable(Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]));
+        JPanel filters = createSearchFilters(frame, user, keywordField, categoryField,
+                locationField, dateField, reportTypeField, statusField, table);
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        panel.add(filters, BorderLayout.NORTH);
+        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
+        frame.setLocationRelativeTo(parent);
+        searchItems(frame, user, keywordField, categoryField, locationField,
+                dateField, reportTypeField, statusField, table);
+    }
+
+    private static JPanel createSearchFilters(JFrame frame, String[] user,
+                                              JTextField keywordField,
+                                              JComboBox<String> categoryField,
+                                              JTextField locationField,
+                                              JTextField dateField,
+                                              JComboBox<String> reportTypeField,
+                                              JComboBox<String> statusField,
+                                              JTable table) {
+        JPanel filters = createFormPanel();
+        filters.add(new JLabel("Keyword (name or description):"));
+        filters.add(keywordField);
+        filters.add(new JLabel("Category:"));
+        filters.add(categoryField);
+        filters.add(new JLabel("Location contains:"));
+        filters.add(locationField);
+        filters.add(new JLabel("Date (YYYY-MM-DD):"));
+        filters.add(dateField);
+        filters.add(new JLabel("Report type:"));
+        filters.add(reportTypeField);
+        filters.add(new JLabel("Status:"));
+        filters.add(statusField);
+        addSearchButtons(filters, frame, user, keywordField, categoryField,
+                locationField, dateField, reportTypeField, statusField, table);
+        return filters;
+    }
+
+    private static void addSearchButtons(JPanel panel, JFrame frame, String[] user,
+                                         JTextField keywordField,
+                                         JComboBox<String> categoryField,
+                                         JTextField locationField, JTextField dateField,
+                                         JComboBox<String> reportTypeField,
+                                         JComboBox<String> statusField, JTable table) {
+        JButton searchButton = new JButton("Search");
+        JButton clearButton = new JButton("Clear");
+        searchButton.addActionListener(event -> searchItems(frame, user, keywordField,
+                categoryField, locationField, dateField, reportTypeField, statusField, table));
+        clearButton.addActionListener(event -> clearSearch(frame, user, keywordField,
+                categoryField, locationField, dateField, reportTypeField, statusField, table));
+        panel.add(searchButton);
+        panel.add(clearButton);
+    }
+
+    private static JTable createSearchTable(boolean isAdmin) {
+        String[] publicColumns = {
+                "ID", "Report Type", "Name", "Category", "Description",
+                "Location", "Date", "Status"
+        };
+        String[] columns = publicColumns;
+        if (isAdmin) {
+            columns = new String[publicColumns.length + 1];
+            System.arraycopy(publicColumns, 0, columns, 0, publicColumns.length);
+            columns[Items.COL_PRIVATE_DETAIL] = "Private Detail";
+        }
+        JTable table = new JTable(new DefaultTableModel(new Object[0][columns.length], columns));
+        table.setDefaultEditor(Object.class, null);
+        table.setFillsViewportHeight(true);
+        return table;
+    }
+
+    private static void searchItems(JFrame frame, String[] user, JTextField keywordField,
+                                    JComboBox<String> categoryField, JTextField locationField,
+                                    JTextField dateField, JComboBox<String> reportTypeField,
+                                    JComboBox<String> statusField, JTable table) {
+        boolean isAdmin = Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]);
+        try {
+            ArrayList<String[]> items = Items.searchItems(keywordField.getText(),
+                    (String) categoryField.getSelectedItem(), locationField.getText(),
+                    dateField.getText(), (String) reportTypeField.getSelectedItem(),
+                    (String) statusField.getSelectedItem(), isAdmin);
+            updateSearchTable(table, items);
+        } catch (SQLException | IllegalArgumentException exception) {
+            showMessage(frame, exception.getMessage(), JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static void updateSearchTable(JTable table, ArrayList<String[]> items) {
+        DefaultTableModel model = (DefaultTableModel) table.getModel();
+        model.setRowCount(0);
+        for (String[] item : items) {
+            model.addRow(item);
+        }
+    }
+
+    private static void clearSearch(JFrame frame, String[] user, JTextField keywordField,
+                                    JComboBox<String> categoryField, JTextField locationField,
+                                    JTextField dateField, JComboBox<String> reportTypeField,
+                                    JComboBox<String> statusField, JTable table) {
+        keywordField.setText("");
+        categoryField.setSelectedItem(FILTER_ALL);
+        locationField.setText("");
+        dateField.setText("");
+        reportTypeField.setSelectedItem(FILTER_ALL);
+        statusField.setSelectedItem(FILTER_ALL);
+        searchItems(frame, user, keywordField, categoryField, locationField,
+                dateField, reportTypeField, statusField, table);
+    }
+
+    private static String[] searchCategories() {
+        String[] categories = new String[ITEM_CATEGORIES.length + 1];
+        categories[0] = FILTER_ALL;
+        System.arraycopy(ITEM_CATEGORIES, 0, categories, 1, ITEM_CATEGORIES.length);
+        return categories;
     }
 
     private static void addReportFormButtons(JPanel panel, JFrame frame, String reportType,
