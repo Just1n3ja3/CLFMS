@@ -1,0 +1,139 @@
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Base64;
+import java.util.HexFormat;
+
+public class Database {
+    private static final String DB_URL = "jdbc:sqlite:clfms.db";
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    public static void initializeDatabase() throws SQLException, NoSuchAlgorithmException {
+        try (Connection connection = openConnection()) {
+            createTables(connection);
+            ensureDefaultAdmin(connection);
+        }
+    }
+
+    private static Connection openConnection() throws SQLException {
+        Connection connection = DriverManager.getConnection(DB_URL);
+        try (PreparedStatement statement =
+                     connection.prepareStatement("PRAGMA foreign_keys = ON")) {
+            statement.execute();
+        } catch (SQLException exception) {
+            connection.close();
+            throw exception;
+        }
+        return connection;
+    }
+
+    private static void createTables(Connection connection) throws SQLException {
+        String usersSql = """
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    salt TEXT NOT NULL,
+                    full_name TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK (role IN ('ADMIN', 'USER'))
+                )
+                """;
+        String itemsSql = """
+                CREATE TABLE IF NOT EXISTS items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    report_type TEXT NOT NULL CHECK (report_type IN ('LOST', 'FOUND')),
+                    name TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    location TEXT NOT NULL,
+                    item_date TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (
+                        status IN ('LOST', 'FOUND', 'CLAIMED', 'UNRESOLVED')
+                    ),
+                    private_detail TEXT NOT NULL,
+                    reported_by INTEGER NOT NULL,
+                    FOREIGN KEY (reported_by) REFERENCES users(id)
+                )
+                """;
+        String claimsSql = """
+                CREATE TABLE IF NOT EXISTS claims (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    item_id INTEGER NOT NULL,
+                    claimant_name TEXT NOT NULL,
+                    claimant_id_number TEXT NOT NULL,
+                    proof TEXT NOT NULL,
+                    verified_by INTEGER NOT NULL,
+                    claim_date TEXT NOT NULL,
+                    FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE RESTRICT,
+                    FOREIGN KEY (verified_by) REFERENCES users(id)
+                )
+                """;
+        execute(connection, usersSql);
+        execute(connection, itemsSql);
+        execute(connection, claimsSql);
+    }
+
+    private static void execute(Connection connection, String sql) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.execute();
+        }
+    }
+
+    private static void ensureDefaultAdmin(Connection connection)
+            throws SQLException, NoSuchAlgorithmException {
+        String countSql = "SELECT COUNT(*) FROM users WHERE role = ?";
+        try (PreparedStatement statement = connection.prepareStatement(countSql)) {
+            statement.setString(1, "ADMIN");
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next() && result.getInt(1) == 0) {
+                    createDefaultAdmin(connection);
+                }
+            }
+        }
+    }
+
+    private static void createDefaultAdmin(Connection connection)
+            throws SQLException, NoSuchAlgorithmException {
+        byte[] saltBytes = new byte[16];
+        RANDOM.nextBytes(saltBytes);
+        String salt = HexFormat.of().formatHex(saltBytes);
+        String password = generatePassword();
+        String passwordHash = hashPassword(password, saltBytes);
+        String insertSql = """
+                INSERT INTO users (username, password_hash, salt, full_name, role)
+                VALUES (?, ?, ?, ?, ?)
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(insertSql)) {
+            statement.setString(1, "admin");
+            statement.setString(2, passwordHash);
+            statement.setString(3, salt);
+            statement.setString(4, "System Administrator");
+            statement.setString(5, "ADMIN");
+            statement.executeUpdate();
+        }
+        System.out.println("Initial admin username: admin");
+        System.out.println("Initial admin password: " + password);
+        System.out.println("Save this password; it will not be shown again.");
+    }
+
+    private static String generatePassword() {
+        byte[] passwordBytes = new byte[18];
+        RANDOM.nextBytes(passwordBytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(passwordBytes);
+    }
+
+    private static String hashPassword(String password, byte[] salt)
+            throws NoSuchAlgorithmException {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        digest.update(salt);
+        byte[] hash = digest.digest(password.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(hash);
+    }
+}
