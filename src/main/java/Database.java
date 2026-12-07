@@ -21,7 +21,7 @@ public class Database {
         }
     }
 
-    private static Connection openConnection() throws SQLException {
+    static Connection openConnection() throws SQLException {
         Connection connection = DriverManager.getConnection(DB_URL);
         try (PreparedStatement statement =
                      connection.prepareStatement("PRAGMA foreign_keys = ON")) {
@@ -129,7 +129,7 @@ public class Database {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(passwordBytes);
     }
 
-    private static String hashPassword(String password, byte[] salt)
+    static String hashPassword(String password, byte[] salt)
             throws NoSuchAlgorithmException {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         digest.update(salt);
