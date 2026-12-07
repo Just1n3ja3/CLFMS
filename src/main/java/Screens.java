@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import javax.swing.JComboBox;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -127,7 +128,7 @@ public class Screens {
         addReportButton(panel, frame, "Report Found Item", "FOUND", user);
         if (Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE])) {
             addSearchButton(panel, frame, "Manage Items", user);
-            addMenuButton(panel, frame, "Review Claims");
+            addClaimsButton(panel, frame, user);
             addMenuButton(panel, frame, "View Reports");
         } else {
             addMenuButton(panel, frame, "My Reports");
@@ -151,6 +152,12 @@ public class Screens {
     private static void addSearchButton(JPanel panel, JFrame frame, String label, String[] user) {
         JButton button = new JButton(label);
         button.addActionListener(event -> showSearchWindow(frame, user));
+        panel.add(button);
+    }
+
+    private static void addClaimsButton(JPanel panel, JFrame frame, String[] user) {
+        JButton button = new JButton("Review Claims");
+        button.addActionListener(event -> showClaimsWindow(frame, user));
         panel.add(button);
     }
 
@@ -222,10 +229,11 @@ public class Screens {
                                             JTextField locationField, JTextField dateField,
                                             JComboBox<String> reportTypeField,
                                             JComboBox<String> statusField, JTable table) {
-        JPanel actions = new JPanel(new GridLayout(1, 3, 8, 8));
+        JPanel actions = new JPanel(new GridLayout(1, 4, 8, 8));
         JButton editButton = new JButton("Edit");
         JButton deleteButton = new JButton("Delete");
         JButton statusButton = new JButton("Change Status");
+        JButton claimButton = new JButton("Record Claim");
         editButton.addActionListener(event -> editSelectedItem(frame, user, keywordField,
                 categoryField, locationField, dateField, reportTypeField, statusField, table));
         deleteButton.addActionListener(event -> deleteSelectedItem(frame, user, keywordField,
@@ -233,10 +241,186 @@ public class Screens {
         statusButton.addActionListener(event -> changeSelectedItemStatus(
                 frame, user, keywordField, categoryField, locationField, dateField,
                 reportTypeField, statusField, table));
+        claimButton.addActionListener(event -> recordSelectedClaim(
+                frame, user, keywordField, categoryField, locationField, dateField,
+                reportTypeField, statusField, table));
         actions.add(editButton);
         actions.add(deleteButton);
         actions.add(statusButton);
+        actions.add(claimButton);
         panel.add(actions, BorderLayout.SOUTH);
+    }
+
+    private static void recordSelectedClaim(JFrame parent, String[] user,
+                                            JTextField keywordField,
+                                            JComboBox<String> categoryField,
+                                            JTextField locationField, JTextField dateField,
+                                            JComboBox<String> reportTypeField,
+                                            JComboBox<String> statusField, JTable table) {
+        String[] item = getSelectedItem(parent, table);
+        if (item == null) {
+            return;
+        }
+        if (!"FOUND".equals(item[Items.COL_STATUS])) {
+            showMessage(parent, "Only items with status FOUND can be claimed.",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        showRecordClaimWindow(parent, user, item, keywordField, categoryField,
+                locationField, dateField, reportTypeField, statusField, table);
+    }
+
+    private static void showRecordClaimWindow(JFrame parent, String[] user, String[] item,
+                                              JTextField keywordField,
+                                              JComboBox<String> categoryField,
+                                              JTextField locationField, JTextField dateField,
+                                              JComboBox<String> reportTypeField,
+                                              JComboBox<String> statusField, JTable table) {
+        JFrame frame = new JFrame("Record Claim");
+        JPanel panel = createFormPanel();
+        addClaimItemDetails(panel, item);
+        JTextField claimantNameField = new JTextField();
+        JTextField claimantIdField = new JTextField();
+        JTextArea proofField = new JTextArea(3, 20);
+        JCheckBox verifiedField = new JCheckBox("Staff verified ownership");
+        panel.add(new JLabel("Claimant name:"));
+        panel.add(claimantNameField);
+        panel.add(new JLabel("Claimant ID number:"));
+        panel.add(claimantIdField);
+        panel.add(new JLabel("Proof:"));
+        panel.add(new JScrollPane(proofField));
+        panel.add(new JLabel("Ownership verification:"));
+        panel.add(verifiedField);
+        addClaimFormButtons(panel, frame, parent, user, item, claimantNameField,
+                claimantIdField, proofField, verifiedField, keywordField,
+                categoryField, locationField, dateField, reportTypeField, statusField, table);
+        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
+        frame.setLocationRelativeTo(parent);
+    }
+
+    private static void addClaimItemDetails(JPanel panel, String[] item) {
+        panel.add(new JLabel("Item ID:"));
+        panel.add(new JLabel(item[Items.COL_ID]));
+        panel.add(new JLabel("Report type:"));
+        panel.add(new JLabel(item[Items.COL_REPORT_TYPE]));
+        panel.add(new JLabel("Status:"));
+        panel.add(new JLabel(item[Items.COL_STATUS]));
+        panel.add(new JLabel("Item name:"));
+        panel.add(new JLabel(item[Items.COL_NAME]));
+        panel.add(new JLabel("Category:"));
+        panel.add(new JLabel(item[Items.COL_CATEGORY]));
+        panel.add(new JLabel("Description:"));
+        panel.add(readOnlyDetails(item[Items.COL_DESCRIPTION]));
+        panel.add(new JLabel("Location:"));
+        panel.add(new JLabel(item[Items.COL_LOCATION]));
+        panel.add(new JLabel("Item date:"));
+        panel.add(new JLabel(item[Items.COL_ITEM_DATE]));
+        panel.add(new JLabel("Private detail (staff only):"));
+        panel.add(readOnlyDetails(item[Items.COL_PRIVATE_DETAIL]));
+    }
+
+    private static JTextArea readOnlyDetails(String value) {
+        JTextArea details = new JTextArea(value, 3, 20);
+        details.setEditable(false);
+        details.setLineWrap(true);
+        details.setWrapStyleWord(true);
+        return details;
+    }
+
+    private static void addClaimFormButtons(JPanel panel, JFrame frame, JFrame parent,
+                                            String[] user, String[] item,
+                                            JTextField claimantNameField,
+                                            JTextField claimantIdField, JTextArea proofField,
+                                            JCheckBox verifiedField, JTextField keywordField,
+                                            JComboBox<String> categoryField,
+                                            JTextField locationField, JTextField dateField,
+                                            JComboBox<String> reportTypeField,
+                                            JComboBox<String> statusField, JTable table) {
+        JButton saveButton = new JButton("Record Claim");
+        JButton cancelButton = new JButton("Cancel");
+        saveButton.addActionListener(event -> saveClaim(frame, parent, user, item,
+                claimantNameField, claimantIdField, proofField, verifiedField,
+                keywordField, categoryField, locationField, dateField,
+                reportTypeField, statusField, table));
+        cancelButton.addActionListener(event -> frame.dispose());
+        panel.add(saveButton);
+        panel.add(cancelButton);
+    }
+
+    private static void saveClaim(JFrame frame, JFrame parent, String[] user, String[] item,
+                                  JTextField claimantNameField, JTextField claimantIdField,
+                                  JTextArea proofField, JCheckBox verifiedField,
+                                  JTextField keywordField, JComboBox<String> categoryField,
+                                  JTextField locationField, JTextField dateField,
+                                  JComboBox<String> reportTypeField,
+                                  JComboBox<String> statusField, JTable table) {
+        String result;
+        try {
+            result = Claims.recordClaim(Integer.parseInt(item[Items.COL_ID]),
+                    claimantNameField.getText(), claimantIdField.getText(),
+                    proofField.getText(), verifiedField.isSelected(),
+                    Integer.parseInt(user[Auth.USER_ID]),
+                    Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]));
+        } catch (SQLException | NumberFormatException exception) {
+            showMessage(frame, "Unable to record claim: " + exception.getMessage(),
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        showClaimResult(frame, result);
+        if (Claims.RESULT_SUCCESS.equals(result)) {
+            frame.dispose();
+            refreshSearch(parent, user, keywordField, categoryField, locationField,
+                    dateField, reportTypeField, statusField, table);
+        }
+    }
+
+    private static void showClaimResult(JFrame frame, String result) {
+        if (Claims.RESULT_SUCCESS.equals(result)) {
+            showMessage(frame, "Claim recorded and item status set to CLAIMED.",
+                    JOptionPane.INFORMATION_MESSAGE);
+        } else if (Claims.RESULT_EMPTY.equals(result)) {
+            showMessage(frame, "Claimant name, ID number, and proof are required.",
+                    JOptionPane.ERROR_MESSAGE);
+        } else if (Claims.RESULT_VERIFICATION_REQUIRED.equals(result)) {
+            showMessage(frame, "Confirm staff verified ownership before recording the claim.",
+                    JOptionPane.ERROR_MESSAGE);
+        } else if (Claims.RESULT_ITEM_NOT_FOUND.equals(result)) {
+            showMessage(frame, "The selected item no longer exists.", JOptionPane.ERROR_MESSAGE);
+        } else if (Claims.RESULT_NOT_FOUND_STATUS.equals(result)) {
+            showMessage(frame, "Only items with status FOUND can be claimed.",
+                    JOptionPane.ERROR_MESSAGE);
+        } else if (Claims.RESULT_FORBIDDEN.equals(result)) {
+            showMessage(frame, "Only admins can record claims.", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static void showClaimsWindow(JFrame parent, String[] user) {
+        boolean isAdmin = Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]);
+        if (!isAdmin) {
+            showMessage(parent, "Only admins can view claim records.", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        JFrame frame = new JFrame("CLFMS - Claim Records");
+        String[] columns = {
+                "Claim ID", "Item ID", "Item Name", "Claimant Name",
+                "Claimant ID", "Proof", "Verified By", "Claim Date"
+        };
+        JTable table = new JTable(new DefaultTableModel(new Object[0][columns.length], columns));
+        table.setDefaultEditor(Object.class, null);
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
+        frame.setLocationRelativeTo(parent);
+        try {
+            ArrayList<String[]> claims = Claims.getClaims(isAdmin);
+            DefaultTableModel model = (DefaultTableModel) table.getModel();
+            for (String[] claim : claims) {
+                model.addRow(claim);
+            }
+        } catch (SQLException | SecurityException exception) {
+            showMessage(frame, "Unable to load claims: " + exception.getMessage(),
+                    JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private static JPanel createSearchFilters(JFrame frame, String[] user,
