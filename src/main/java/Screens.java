@@ -1,12 +1,22 @@
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.Window;
 import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import javax.swing.JComboBox;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -17,32 +27,45 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 
-public class Screens {
+public class Screens{
     private static final String FILTER_ALL = "All";
     private static final String[] ITEM_CATEGORIES = {
             "Electronics", "ID/Cards", "Bags", "Clothing",
             "Books/School Supplies", "Keys", "Money/Wallet", "Others"
     };
+    private static final Font TITLE_FONT = new Font("SansSerif", Font.BOLD, 18);
+    private static final Font SUBTITLE_FONT = new Font("SansSerif", Font.PLAIN, 13);
+    private static final Font LABEL_FONT = new Font("SansSerif", Font.BOLD, 12);
+    private static final Font BODY_FONT = new Font("SansSerif", Font.PLAIN, 13);
+    private static final Color SURFACE_CARD = new Color(246, 248, 251);
+    private static final Color BORDER_SOFT = new Color(214, 220, 229);
 
     public static void showLoginWindow() {
-        JFrame frame = new JFrame("CLFMS - Login");
-        JTextField usernameField = new JTextField();
-        JPasswordField passwordField = new JPasswordField();
-        JPanel panel = createFormPanel();
-        panel.add(new JLabel("Username:"));
-        panel.add(usernameField);
-        panel.add(new JLabel("Password:"));
-        panel.add(passwordField);
-        JButton loginButton = new JButton("Login");
-        JButton registerButton = new JButton("Register");
-        loginButton.addActionListener(event ->
-                login(frame, usernameField, passwordField));
+        JFrame frame = createStyledFrame("CLFMS - Login", new Dimension(420, 310));
+        JTextField usernameField = createTextField();
+        JPasswordField passwordField = createPasswordField();
+        char defaultEchoChar = passwordField.getEchoChar();
+        JCheckBox showPasswordBox = createCheckBox("Show password");
+        showPasswordBox.addActionListener(event ->
+                passwordField.setEchoChar(showPasswordBox.isSelected() ? (char) 0 : defaultEchoChar));
+
+        FormBuilder form = new FormBuilder();
+        form.addRow("Username", usernameField);
+        form.addRow("Password", passwordField);
+        form.addFullWidth(showPasswordBox);
+
+        JButton loginButton = createPrimaryButton("Login");
+        JButton registerButton = createSecondaryButton("Create Account");
+        loginButton.addActionListener(event -> login(frame, usernameField, passwordField));
         registerButton.addActionListener(event -> showRegistrationWindow(frame));
-        panel.add(loginButton);
-        panel.add(registerButton);
-        showFrame(frame, panel, JFrame.EXIT_ON_CLOSE);
+
+        JPanel container = wrapScreen("CLFMS", "Sign in to report or browse campus items",
+                form.panel(), createButtonRow(loginButton, registerButton));
+        frame.getRootPane().setDefaultButton(loginButton);
+        showFrame(frame, container, JFrame.EXIT_ON_CLOSE, null);
     }
 
     private static void login(JFrame frame, JTextField usernameField,
@@ -68,26 +91,32 @@ public class Screens {
     }
 
     private static void showRegistrationWindow(JFrame parent) {
-        JFrame frame = new JFrame("CLFMS - Register");
-        JTextField fullNameField = new JTextField();
-        JTextField usernameField = new JTextField();
-        JPasswordField passwordField = new JPasswordField();
-        JPanel panel = createFormPanel();
-        panel.add(new JLabel("Full name:"));
-        panel.add(fullNameField);
-        panel.add(new JLabel("Username:"));
-        panel.add(usernameField);
-        panel.add(new JLabel("Password:"));
-        panel.add(passwordField);
-        JButton registerButton = new JButton("Create Account");
-        JButton cancelButton = new JButton("Cancel");
-        registerButton.addActionListener(event -> register(
-                frame, fullNameField, usernameField, passwordField));
+        JFrame frame = createStyledFrame("CLFMS - Register", new Dimension(440, 360));
+        JTextField fullNameField = createTextField();
+        JTextField usernameField = createTextField();
+        JPasswordField passwordField = createPasswordField();
+        char defaultEchoChar = passwordField.getEchoChar();
+        JCheckBox showPasswordBox = createCheckBox("Show password");
+        showPasswordBox.addActionListener(event ->
+                passwordField.setEchoChar(showPasswordBox.isSelected() ? (char) 0 : defaultEchoChar));
+
+        FormBuilder form = new FormBuilder();
+        form.addRow("Full name", fullNameField);
+        form.addRow("Username", usernameField);
+        form.addRow("Password", passwordField);
+        form.addFullWidth(showPasswordBox);
+
+        JButton registerButton = createPrimaryButton("Register");
+        JButton cancelButton = createSecondaryButton("Cancel");
+        registerButton.addActionListener(event ->
+                register(frame, fullNameField, usernameField, passwordField));
         cancelButton.addActionListener(event -> frame.dispose());
-        panel.add(registerButton);
-        panel.add(cancelButton);
-        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
-        frame.setLocationRelativeTo(parent);
+
+        JPanel container = wrapScreen("Create Account",
+                "Register a standard user account for CLFMS",
+                form.panel(), createButtonRow(registerButton, cancelButton));
+        frame.getRootPane().setDefaultButton(registerButton);
+        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
     }
 
     private static void register(JFrame frame, JTextField fullNameField,
@@ -118,51 +147,63 @@ public class Screens {
     }
 
     public static void showMainMenu(String[] user) {
-        JFrame frame = new JFrame("CLFMS - Main Menu");
-        JPanel panel = new JPanel(new GridLayout(0, 1, 8, 8));
-        JLabel greeting = new JLabel("Welcome, " + user[Auth.USER_FULL_NAME]
-                + " (" + user[Auth.USER_ROLE] + ")", SwingConstants.CENTER);
-        panel.add(greeting);
-        addSearchButton(panel, frame, "Search Items", user);
-        addReportButton(panel, frame, "Report Lost Item", "LOST", user);
-        addReportButton(panel, frame, "Report Found Item", "FOUND", user);
-        if (Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE])) {
-            addSearchButton(panel, frame, "Manage Items", user);
-            addClaimsButton(panel, frame, user);
-            addReportsButton(panel, frame, user);
+        boolean isAdmin = Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]);
+        JFrame frame = createStyledFrame("CLFMS - Main Menu",
+                new Dimension(440, isAdmin ? 460 : 340));
+
+        JPanel menuPanel = new JPanel(new GridLayout(0, 1, 10, 10));
+        menuPanel.setOpaque(false);
+
+        addSearchButton(menuPanel, frame, "Search Items", user);
+        addReportButton(menuPanel, frame, "Report Lost Item", "LOST", user);
+        addReportButton(menuPanel, frame, "Report Found Item", "FOUND", user);
+        if (isAdmin) {
+            addSearchButton(menuPanel, frame, "Manage Items", user);
+            addClaimsButton(menuPanel, frame, user);
+            addReportsButton(menuPanel, frame, user);
         }
-        JButton logoutButton = new JButton("Log Out");
+
+        JButton logoutButton = createSecondaryButton("Log Out");
         logoutButton.addActionListener(event -> {
-            for (java.awt.Window window : java.awt.Window.getWindows()) {
+            for (Window window : Window.getWindows()) {
                 window.dispose();
             }
             showLoginWindow();
         });
-        panel.add(logoutButton);
-        showFrame(frame, panel, JFrame.EXIT_ON_CLOSE);
+
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setOpaque(false);
+        footer.setBorder(new EmptyBorder(12, 0, 0, 0));
+        footer.add(logoutButton, BorderLayout.CENTER);
+
+        JPanel container = wrapScreen(
+                "Welcome, " + user[Auth.USER_FULL_NAME],
+                "Role: " + user[Auth.USER_ROLE],
+                menuPanel, footer);
+        showFrame(frame, container, JFrame.EXIT_ON_CLOSE, null);
     }
 
     private static void addReportButton(JPanel panel, JFrame frame, String label,
                                         String reportType, String[] user) {
-        JButton button = new JButton(label);
+        JButton button = createPrimaryButton(label);
         button.addActionListener(event -> showReportWindow(frame, reportType, user));
         panel.add(button);
     }
 
     private static void addSearchButton(JPanel panel, JFrame frame, String label, String[] user) {
-        JButton button = new JButton(label);
+        JButton button = createSecondaryButton(label);
         button.addActionListener(event -> showSearchWindow(frame, user));
         panel.add(button);
     }
 
     private static void addClaimsButton(JPanel panel, JFrame frame, String[] user) {
-        JButton button = new JButton("Review Claims");
+        JButton button = createSecondaryButton("Review Claims");
         button.addActionListener(event -> showClaimsWindow(frame, user));
         panel.add(button);
     }
 
     private static void addReportsButton(JPanel panel, JFrame frame, String[] user) {
-        JButton button = new JButton("View Reports");
+        JButton button = createSecondaryButton("View Reports");
         button.addActionListener(event -> showReportsWindow(frame, user));
         panel.add(button);
     }
@@ -172,32 +213,53 @@ public class Screens {
             showMessage(parent, "Only admins can view reports.", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        JFrame frame = new JFrame("CLFMS - Item Reports");
-        JLabel totalCount = new JLabel("0");
-        JLabel lostCount = new JLabel("0");
-        JLabel foundCount = new JLabel("0");
-        JLabel claimedCount = new JLabel("0");
-        JLabel unresolvedCount = new JLabel("0");
-        JPanel panel = createFormPanel();
-        panel.add(new JLabel("Total reports:"));
-        panel.add(totalCount);
-        panel.add(new JLabel("LOST:"));
-        panel.add(lostCount);
-        panel.add(new JLabel("FOUND:"));
-        panel.add(foundCount);
-        panel.add(new JLabel("CLAIMED:"));
-        panel.add(claimedCount);
-        panel.add(new JLabel("UNRESOLVED:"));
-        panel.add(unresolvedCount);
-        JButton refreshButton = new JButton("Refresh");
+        JFrame frame = createStyledFrame("CLFMS - Item Reports", new Dimension(520, 320));
+        JLabel totalCount = createStatValueLabel("0");
+        JLabel lostCount = createStatValueLabel("0");
+        JLabel foundCount = createStatValueLabel("0");
+        JLabel claimedCount = createStatValueLabel("0");
+        JLabel unresolvedCount = createStatValueLabel("0");
+
+        JPanel grid = new JPanel(new GridLayout(2, 3, 10, 10));
+        grid.setOpaque(false);
+        grid.add(createStatCard("Total Reports", totalCount));
+        grid.add(createStatCard("LOST", lostCount));
+        grid.add(createStatCard("FOUND", foundCount));
+        grid.add(createStatCard("CLAIMED", claimedCount));
+        grid.add(createStatCard("UNRESOLVED", unresolvedCount));
+
+        JButton refreshButton = createPrimaryButton("Refresh Counts");
         refreshButton.addActionListener(event -> refreshReportCounts(frame, user,
                 totalCount, lostCount, foundCount, claimedCount, unresolvedCount));
-        panel.add(refreshButton);
-        panel.add(new JLabel());
-        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
-        frame.setLocationRelativeTo(parent);
+        JButton closeButton = createSecondaryButton("Close");
+        closeButton.addActionListener(event -> frame.dispose());
+
+        JPanel container = wrapScreen("Item Summary Reports",
+                "Live counts across all recorded lost and found entries",
+                grid, createButtonRow(refreshButton, closeButton));
+        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
         refreshReportCounts(frame, user, totalCount, lostCount, foundCount,
                 claimedCount, unresolvedCount);
+    }
+
+    private static JPanel createStatCard(String title, JLabel valueLabel) {
+        JPanel card = new JPanel(new BorderLayout(4, 4));
+        card.setBackground(SURFACE_CARD);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER_SOFT),
+                new EmptyBorder(12, 14, 12, 14)));
+        JLabel titleLabel = new JLabel(title);
+        titleLabel.setFont(LABEL_FONT);
+        titleLabel.setForeground(new Color(90, 102, 118));
+        card.add(titleLabel, BorderLayout.NORTH);
+        card.add(valueLabel, BorderLayout.CENTER);
+        return card;
+    }
+
+    private static JLabel createStatValueLabel(String initialValue) {
+        JLabel label = new JLabel(initialValue);
+        label.setFont(new Font("SansSerif", Font.BOLD, 22));
+        return label;
     }
 
     private static void refreshReportCounts(JFrame frame, String[] user,
@@ -219,71 +281,97 @@ public class Screens {
     }
 
     private static void showReportWindow(JFrame parent, String reportType, String[] user) {
-        JFrame frame = new JFrame("Report " + reportType + " Item");
-        JTextField nameField = new JTextField();
+        JFrame frame = createStyledFrame("Report " + reportType + " Item",
+                new Dimension(480, 500));
+        JTextField nameField = createTextField();
         JComboBox<String> categoryField = new JComboBox<>(ITEM_CATEGORIES);
-        JTextArea descriptionField = new JTextArea(4, 20);
-        JTextField locationField = new JTextField();
-        JTextField dateField = new JTextField(LocalDate.now().toString());
-        JTextField privateDetailField = new JTextField();
-        JPanel panel = createFormPanel();
-        panel.add(new JLabel("Name:"));
-        panel.add(nameField);
-        panel.add(new JLabel("Category:"));
-        panel.add(categoryField);
-        panel.add(new JLabel("Description:"));
-        panel.add(new JScrollPane(descriptionField));
-        panel.add(new JLabel("Location:"));
-        panel.add(locationField);
-        panel.add(new JLabel("Date (YYYY-MM-DD):"));
-        panel.add(dateField);
-        panel.add(new JLabel("Private detail:"));
-        panel.add(privateDetailField);
-        addReportFormButtons(panel, frame, reportType, user, nameField,
-                categoryField, descriptionField, locationField, dateField, privateDetailField);
-        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
-        frame.setLocationRelativeTo(parent);
+        categoryField.setFont(BODY_FONT);
+        JTextArea descriptionField = createTextArea(4);
+        JTextField locationField = createTextField();
+        JTextField dateField = createTextField();
+        dateField.setText(LocalDate.now().toString());
+        JTextField privateDetailField = createTextField();
+
+        FormBuilder form = new FormBuilder();
+        form.addRow("Item name", nameField);
+        form.addRow("Category", categoryField);
+        form.addRow("Description", new JScrollPane(descriptionField));
+        form.addRow("Location", locationField);
+        form.addRow("Date (YYYY-MM-DD)", dateField);
+        form.addRow("Private detail (staff check)", privateDetailField);
+
+        JButton saveButton = createPrimaryButton("Save Report");
+        JButton cancelButton = createSecondaryButton("Cancel");
+        saveButton.addActionListener(event -> saveReport(frame, reportType, user,
+                nameField, categoryField, descriptionField, locationField,
+                dateField, privateDetailField));
+        cancelButton.addActionListener(event -> frame.dispose());
+
+        JPanel container = wrapScreen("Report " + reportType + " Item",
+                "Provide clear details so items can be matched or verified",
+                new JScrollPane(form.panel()), createButtonRow(saveButton, cancelButton));
+        frame.getRootPane().setDefaultButton(saveButton);
+        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
     }
 
     private static void showSearchWindow(JFrame parent, String[] user) {
-        JFrame frame = new JFrame("CLFMS - Search Items");
-        JTextField keywordField = new JTextField();
+        boolean isAdmin = Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]);
+        JFrame frame = createStyledFrame(
+                isAdmin ? "CLFMS - Manage Items" : "CLFMS - Search Items",
+                new Dimension(isAdmin ? 1040 : 900, 620));
+
+        JTextField keywordField = createTextField();
         JComboBox<String> categoryField = new JComboBox<>(searchCategories());
-        JTextField locationField = new JTextField();
-        JTextField dateField = new JTextField();
+        categoryField.setFont(BODY_FONT);
+        JTextField locationField = createTextField();
+        JTextField dateField = createTextField();
         JComboBox<String> reportTypeField = new JComboBox<>(
                 new String[] {FILTER_ALL, "LOST", "FOUND"});
+        reportTypeField.setFont(BODY_FONT);
         JComboBox<String> statusField = new JComboBox<>(
                 new String[] {FILTER_ALL, "LOST", "FOUND", "CLAIMED", "UNRESOLVED"});
-        boolean isAdmin = Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]);
+        statusField.setFont(BODY_FONT);
+
         JTable table = createSearchTable(isAdmin);
         JPanel filters = createSearchFilters(frame, user, keywordField, categoryField,
                 locationField, dateField, reportTypeField, statusField, table);
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        panel.add(filters, BorderLayout.NORTH);
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+
+        JPanel centerPanel = new JPanel(new BorderLayout(0, 10));
+        centerPanel.setOpaque(false);
+        centerPanel.add(filters, BorderLayout.NORTH);
+        centerPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+
+        JPanel bottomBar = new JPanel(new BorderLayout());
+        bottomBar.setOpaque(false);
         if (isAdmin) {
-            addAdminItemActions(panel, frame, user, keywordField, categoryField,
-                    locationField, dateField, reportTypeField, statusField, table);
+            bottomBar.add(createAdminActionBar(frame, user, keywordField, categoryField,
+                            locationField, dateField, reportTypeField, statusField, table),
+                    BorderLayout.CENTER);
         }
-        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
-        frame.setLocationRelativeTo(parent);
+
+        JPanel container = wrapScreen(
+                isAdmin ? "Manage Campus Items" : "Search Campus Items",
+                isAdmin ? "Filter entries or select a row to edit, update status, delete, or record a claim"
+                        : "Filter by keyword, category, location, date, report type, or status",
+                centerPanel, bottomBar);
+        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
         searchItems(frame, user, keywordField, categoryField, locationField,
                 dateField, reportTypeField, statusField, table);
     }
 
-    private static void addAdminItemActions(JPanel panel, JFrame frame, String[] user,
-                                            JTextField keywordField,
-                                            JComboBox<String> categoryField,
-                                            JTextField locationField, JTextField dateField,
-                                            JComboBox<String> reportTypeField,
-                                            JComboBox<String> statusField, JTable table) {
-        JPanel actions = new JPanel(new GridLayout(1, 4, 8, 8));
-        JButton editButton = new JButton("Edit");
-        JButton deleteButton = new JButton("Delete");
-        JButton statusButton = new JButton("Change Status");
-        JButton claimButton = new JButton("Record Claim");
+    private static JPanel createAdminActionBar(JFrame frame, String[] user,
+                                               JTextField keywordField,
+                                               JComboBox<String> categoryField,
+                                               JTextField locationField, JTextField dateField,
+                                               JComboBox<String> reportTypeField,
+                                               JComboBox<String> statusField, JTable table) {
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
+        actions.setOpaque(false);
+        JButton editButton = createSecondaryButton("Edit Item");
+        JButton deleteButton = createSecondaryButton("Delete Item");
+        JButton statusButton = createSecondaryButton("Change Status");
+        JButton claimButton = createPrimaryButton("Record Claim");
+
         editButton.addActionListener(event -> editSelectedItem(frame, user, keywordField,
                 categoryField, locationField, dateField, reportTypeField, statusField, table));
         deleteButton.addActionListener(event -> deleteSelectedItem(frame, user, keywordField,
@@ -294,11 +382,12 @@ public class Screens {
         claimButton.addActionListener(event -> recordSelectedClaim(
                 frame, user, keywordField, categoryField, locationField, dateField,
                 reportTypeField, statusField, table));
+
         actions.add(editButton);
         actions.add(deleteButton);
         actions.add(statusButton);
         actions.add(claimButton);
-        panel.add(actions, BorderLayout.SOUTH);
+        return actions;
     }
 
     private static void recordSelectedClaim(JFrame parent, String[] user,
@@ -326,75 +415,55 @@ public class Screens {
                                               JTextField locationField, JTextField dateField,
                                               JComboBox<String> reportTypeField,
                                               JComboBox<String> statusField, JTable table) {
-        JFrame frame = new JFrame("Record Claim");
-        JPanel panel = createFormPanel();
-        addClaimItemDetails(panel, item);
-        JTextField claimantNameField = new JTextField();
-        JTextField claimantIdField = new JTextField();
-        JTextArea proofField = new JTextArea(3, 20);
-        JCheckBox verifiedField = new JCheckBox("Staff verified ownership");
-        panel.add(new JLabel("Claimant name:"));
-        panel.add(claimantNameField);
-        panel.add(new JLabel("Claimant ID number:"));
-        panel.add(claimantIdField);
-        panel.add(new JLabel("Proof:"));
-        panel.add(new JScrollPane(proofField));
-        panel.add(new JLabel("Ownership verification:"));
-        panel.add(verifiedField);
-        addClaimFormButtons(panel, frame, parent, user, item, claimantNameField,
-                claimantIdField, proofField, verifiedField, keywordField,
-                categoryField, locationField, dateField, reportTypeField, statusField, table);
-        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
-        frame.setLocationRelativeTo(parent);
-    }
+        JFrame frame = createStyledFrame("Record Claim", new Dimension(520, 620));
+        FormBuilder form = new FormBuilder();
+        addClaimItemDetails(form, item);
 
-    private static void addClaimItemDetails(JPanel panel, String[] item) {
-        panel.add(new JLabel("Item ID:"));
-        panel.add(new JLabel(item[Items.COL_ID]));
-        panel.add(new JLabel("Report type:"));
-        panel.add(new JLabel(item[Items.COL_REPORT_TYPE]));
-        panel.add(new JLabel("Status:"));
-        panel.add(new JLabel(item[Items.COL_STATUS]));
-        panel.add(new JLabel("Item name:"));
-        panel.add(new JLabel(item[Items.COL_NAME]));
-        panel.add(new JLabel("Category:"));
-        panel.add(new JLabel(item[Items.COL_CATEGORY]));
-        panel.add(new JLabel("Description:"));
-        panel.add(readOnlyDetails(item[Items.COL_DESCRIPTION]));
-        panel.add(new JLabel("Location:"));
-        panel.add(new JLabel(item[Items.COL_LOCATION]));
-        panel.add(new JLabel("Item date:"));
-        panel.add(new JLabel(item[Items.COL_ITEM_DATE]));
-        panel.add(new JLabel("Private detail (staff only):"));
-        panel.add(readOnlyDetails(item[Items.COL_PRIVATE_DETAIL]));
-    }
+        JTextField claimantNameField = createTextField();
+        JTextField claimantIdField = createTextField();
+        JTextArea proofField = createTextArea(3);
+        JCheckBox verifiedField = createCheckBox("Staff verified ownership");
 
-    private static JTextArea readOnlyDetails(String value) {
-        JTextArea details = new JTextArea(value, 3, 20);
-        details.setEditable(false);
-        details.setLineWrap(true);
-        details.setWrapStyleWord(true);
-        return details;
-    }
+        form.addRow("Claimant name", claimantNameField);
+        form.addRow("Claimant ID number", claimantIdField);
+        form.addRow("Proof of ownership", new JScrollPane(proofField));
+        form.addRow("Verification", verifiedField);
 
-    private static void addClaimFormButtons(JPanel panel, JFrame frame, JFrame parent,
-                                            String[] user, String[] item,
-                                            JTextField claimantNameField,
-                                            JTextField claimantIdField, JTextArea proofField,
-                                            JCheckBox verifiedField, JTextField keywordField,
-                                            JComboBox<String> categoryField,
-                                            JTextField locationField, JTextField dateField,
-                                            JComboBox<String> reportTypeField,
-                                            JComboBox<String> statusField, JTable table) {
-        JButton saveButton = new JButton("Record Claim");
-        JButton cancelButton = new JButton("Cancel");
+        JButton saveButton = createPrimaryButton("Record Claim");
+        JButton cancelButton = createSecondaryButton("Cancel");
         saveButton.addActionListener(event -> saveClaim(frame, parent, user, item,
                 claimantNameField, claimantIdField, proofField, verifiedField,
                 keywordField, categoryField, locationField, dateField,
                 reportTypeField, statusField, table));
         cancelButton.addActionListener(event -> frame.dispose());
-        panel.add(saveButton);
-        panel.add(cancelButton);
+
+        JPanel container = wrapScreen("Record Item Claim",
+                "Review item details and confirm claimant verification",
+                new JScrollPane(form.panel()), createButtonRow(saveButton, cancelButton));
+        frame.getRootPane().setDefaultButton(saveButton);
+        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
+    }
+
+    private static void addClaimItemDetails(FormBuilder form, String[] item) {
+        form.addReadOnlyRow("Item ID", item[Items.COL_ID]);
+        form.addReadOnlyRow("Report type", item[Items.COL_REPORT_TYPE]);
+        form.addReadOnlyRow("Status", item[Items.COL_STATUS]);
+        form.addReadOnlyRow("Item name", item[Items.COL_NAME]);
+        form.addReadOnlyRow("Category", item[Items.COL_CATEGORY]);
+        form.addRow("Description", new JScrollPane(readOnlyDetails(item[Items.COL_DESCRIPTION])));
+        form.addReadOnlyRow("Location", item[Items.COL_LOCATION]);
+        form.addReadOnlyRow("Item date", item[Items.COL_ITEM_DATE]);
+        form.addRow("Private detail", new JScrollPane(readOnlyDetails(item[Items.COL_PRIVATE_DETAIL])));
+    }
+
+    private static JTextArea readOnlyDetails(String value) {
+        JTextArea details = new JTextArea(value, 2, 24);
+        details.setFont(BODY_FONT);
+        details.setEditable(false);
+        details.setLineWrap(true);
+        details.setWrapStyleWord(true);
+        details.setBackground(SURFACE_CARD);
+        return details;
     }
 
     private static void saveClaim(JFrame frame, JFrame parent, String[] user, String[] item,
@@ -450,17 +519,19 @@ public class Screens {
             showMessage(parent, "Only admins can view claim records.", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        JFrame frame = new JFrame("CLFMS - Claim Records");
+        JFrame frame = createStyledFrame("CLFMS - Claim Records", new Dimension(920, 500));
         String[] columns = {
                 "Claim ID", "Item ID", "Item Name", "Claimant Name",
                 "Claimant ID", "Proof", "Verified By", "Claim Date"
         };
-        JTable table = new JTable(new DefaultTableModel(new Object[0][columns.length], columns));
-        table.setDefaultEditor(Object.class, null);
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
-        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
-        frame.setLocationRelativeTo(parent);
+        JTable table = createConfiguredTable(columns, new int[] {75, 75, 140, 150, 120, 180, 130, 100});
+        JButton closeButton = createSecondaryButton("Close");
+        closeButton.addActionListener(event -> frame.dispose());
+
+        JPanel container = wrapScreen("Claim Records",
+                "Verified item claims recorded by administrators",
+                new JScrollPane(table), createButtonRow(closeButton));
+        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
         try {
             ArrayList<String[]> claims = Claims.getClaims(isAdmin);
             DefaultTableModel model = (DefaultTableModel) table.getModel();
@@ -481,38 +552,37 @@ public class Screens {
                                               JComboBox<String> reportTypeField,
                                               JComboBox<String> statusField,
                                               JTable table) {
-        JPanel filters = createFormPanel();
-        filters.add(new JLabel("Keyword (name or description):"));
-        filters.add(keywordField);
-        filters.add(new JLabel("Category:"));
-        filters.add(categoryField);
-        filters.add(new JLabel("Location contains:"));
-        filters.add(locationField);
-        filters.add(new JLabel("Date (YYYY-MM-DD):"));
-        filters.add(dateField);
-        filters.add(new JLabel("Report type:"));
-        filters.add(reportTypeField);
-        filters.add(new JLabel("Status:"));
-        filters.add(statusField);
-        addSearchButtons(filters, frame, user, keywordField, categoryField,
-                locationField, dateField, reportTypeField, statusField, table);
-        return filters;
-    }
+        JPanel card = new JPanel(new BorderLayout(8, 8));
+        card.setBackground(SURFACE_CARD);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER_SOFT),
+                new EmptyBorder(12, 12, 12, 12)));
 
-    private static void addSearchButtons(JPanel panel, JFrame frame, String[] user,
-                                         JTextField keywordField,
-                                         JComboBox<String> categoryField,
-                                         JTextField locationField, JTextField dateField,
-                                         JComboBox<String> reportTypeField,
-                                         JComboBox<String> statusField, JTable table) {
-        JButton searchButton = new JButton("Search");
-        JButton clearButton = new JButton("Clear");
+        JPanel fields = new JPanel(new GridLayout(2, 6, 8, 8));
+        fields.setOpaque(false);
+        fields.add(createFieldLabel("Keyword"));
+        fields.add(createFieldLabel("Category"));
+        fields.add(createFieldLabel("Location"));
+        fields.add(createFieldLabel("Date (YYYY-MM-DD)"));
+        fields.add(createFieldLabel("Report Type"));
+        fields.add(createFieldLabel("Status"));
+        fields.add(keywordField);
+        fields.add(categoryField);
+        fields.add(locationField);
+        fields.add(dateField);
+        fields.add(reportTypeField);
+        fields.add(statusField);
+
+        JButton searchButton = createPrimaryButton("Search");
+        JButton clearButton = createSecondaryButton("Clear");
         searchButton.addActionListener(event -> searchItems(frame, user, keywordField,
                 categoryField, locationField, dateField, reportTypeField, statusField, table));
         clearButton.addActionListener(event -> clearSearch(frame, user, keywordField,
                 categoryField, locationField, dateField, reportTypeField, statusField, table));
-        panel.add(searchButton);
-        panel.add(clearButton);
+
+        card.add(fields, BorderLayout.CENTER);
+        card.add(createButtonRow(searchButton, clearButton), BorderLayout.EAST);
+        return card;
     }
 
     private static JTable createSearchTable(boolean isAdmin) {
@@ -521,14 +591,31 @@ public class Screens {
                 "Location", "Date", "Status"
         };
         String[] columns = publicColumns;
+        int[] widths = {55, 95, 150, 125, 220, 140, 100, 105};
         if (isAdmin) {
             columns = new String[publicColumns.length + 1];
             System.arraycopy(publicColumns, 0, columns, 0, publicColumns.length);
             columns[Items.COL_PRIVATE_DETAIL] = "Private Detail";
+            int[] adminWidths = new int[widths.length + 1];
+            System.arraycopy(widths, 0, adminWidths, 0, widths.length);
+            adminWidths[Items.COL_PRIVATE_DETAIL] = 170;
+            widths = adminWidths;
         }
+        return createConfiguredTable(columns, widths);
+    }
+
+    private static JTable createConfiguredTable(String[] columns, int[] widths) {
         JTable table = new JTable(new DefaultTableModel(new Object[0][columns.length], columns));
+        table.setFont(BODY_FONT);
+        table.setRowHeight(26);
+        table.getTableHeader().setFont(LABEL_FONT);
         table.setDefaultEditor(Object.class, null);
+        table.setAutoCreateRowSorter(true);
         table.setFillsViewportHeight(true);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        for (int i = 0; i < columns.length && i < widths.length; i++) {
+            table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
         return table;
     }
 
@@ -597,58 +684,44 @@ public class Screens {
                                        JTextField filterDateField,
                                        JComboBox<String> filterReportTypeField,
                                        JComboBox<String> filterStatusField, JTable table) {
-        JFrame frame = new JFrame("Edit Item");
-        JTextField nameField = new JTextField(item[Items.COL_NAME]);
+        JFrame frame = createStyledFrame("Edit Item", new Dimension(490, 540));
+        JTextField nameField = createTextField();
+        nameField.setText(item[Items.COL_NAME]);
         JComboBox<String> categoryField = new JComboBox<>(ITEM_CATEGORIES);
+        categoryField.setFont(BODY_FONT);
         categoryField.setSelectedItem(item[Items.COL_CATEGORY]);
-        JTextArea descriptionField = new JTextArea(item[Items.COL_DESCRIPTION], 4, 20);
-        JTextField locationField = new JTextField(item[Items.COL_LOCATION]);
-        JTextField dateField = new JTextField(item[Items.COL_ITEM_DATE]);
-        JTextField privateDetailField = new JTextField(item[Items.COL_PRIVATE_DETAIL]);
-        JPanel panel = createFormPanel();
-        panel.add(new JLabel("Report type:"));
-        panel.add(new JLabel(item[Items.COL_REPORT_TYPE]));
-        panel.add(new JLabel("Status (unchanged):"));
-        panel.add(new JLabel(item[Items.COL_STATUS]));
-        panel.add(new JLabel("Name:"));
-        panel.add(nameField);
-        panel.add(new JLabel("Category:"));
-        panel.add(categoryField);
-        panel.add(new JLabel("Description:"));
-        panel.add(new JScrollPane(descriptionField));
-        panel.add(new JLabel("Location:"));
-        panel.add(locationField);
-        panel.add(new JLabel("Date (YYYY-MM-DD):"));
-        panel.add(dateField);
-        panel.add(new JLabel("Private detail:"));
-        panel.add(privateDetailField);
-        addEditButtons(panel, frame, parent, user, item, nameField, categoryField,
-                descriptionField, locationField, dateField, privateDetailField,
-                keywordField, filterCategoryField, filterLocationField, filterDateField,
-                filterReportTypeField, filterStatusField, table);
-        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE);
-        frame.setLocationRelativeTo(parent);
-    }
+        JTextArea descriptionField = createTextArea(4);
+        descriptionField.setText(item[Items.COL_DESCRIPTION]);
+        JTextField locationField = createTextField();
+        locationField.setText(item[Items.COL_LOCATION]);
+        JTextField dateField = createTextField();
+        dateField.setText(item[Items.COL_ITEM_DATE]);
+        JTextField privateDetailField = createTextField();
+        privateDetailField.setText(item[Items.COL_PRIVATE_DETAIL]);
 
-    private static void addEditButtons(JPanel panel, JFrame frame, JFrame parent,
-                                       String[] user, String[] item, JTextField nameField,
-                                       JComboBox<String> categoryField,
-                                       JTextArea descriptionField, JTextField locationField,
-                                       JTextField dateField, JTextField privateDetailField,
-                                       JTextField keywordField,
-                                       JComboBox<String> filterCategoryField,
-                                       JTextField filterLocationField, JTextField filterDateField,
-                                       JComboBox<String> filterReportTypeField,
-                                       JComboBox<String> filterStatusField, JTable table) {
-        JButton saveButton = new JButton("Save Changes");
-        JButton cancelButton = new JButton("Cancel");
+        FormBuilder form = new FormBuilder();
+        form.addReadOnlyRow("Report type", item[Items.COL_REPORT_TYPE]);
+        form.addReadOnlyRow("Status (unchanged)", item[Items.COL_STATUS]);
+        form.addRow("Item name", nameField);
+        form.addRow("Category", categoryField);
+        form.addRow("Description", new JScrollPane(descriptionField));
+        form.addRow("Location", locationField);
+        form.addRow("Date (YYYY-MM-DD)", dateField);
+        form.addRow("Private detail", privateDetailField);
+
+        JButton saveButton = createPrimaryButton("Save Changes");
+        JButton cancelButton = createSecondaryButton("Cancel");
         saveButton.addActionListener(event -> saveItemEdit(frame, parent, user, item,
                 nameField, categoryField, descriptionField, locationField, dateField,
                 privateDetailField, keywordField, filterCategoryField, filterLocationField,
                 filterDateField, filterReportTypeField, filterStatusField, table));
         cancelButton.addActionListener(event -> frame.dispose());
-        panel.add(saveButton);
-        panel.add(cancelButton);
+
+        JPanel container = wrapScreen("Edit Item #" + item[Items.COL_ID],
+                "Update item details while keeping status intact",
+                new JScrollPane(form.panel()), createButtonRow(saveButton, cancelButton));
+        frame.getRootPane().setDefaultButton(saveButton);
+        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
     }
 
     private static void saveItemEdit(JFrame frame, JFrame parent, String[] user, String[] item,
@@ -800,22 +873,6 @@ public class Screens {
                 dateField, reportTypeField, statusField, table);
     }
 
-    private static void addReportFormButtons(JPanel panel, JFrame frame, String reportType,
-                                             String[] user, JTextField nameField,
-                                             JComboBox<String> categoryField,
-                                             JTextArea descriptionField,
-                                             JTextField locationField, JTextField dateField,
-                                             JTextField privateDetailField) {
-        JButton saveButton = new JButton("Save Report");
-        JButton cancelButton = new JButton("Cancel");
-        saveButton.addActionListener(event -> saveReport(frame, reportType, user,
-                nameField, categoryField, descriptionField, locationField,
-                dateField, privateDetailField));
-        cancelButton.addActionListener(event -> frame.dispose());
-        panel.add(saveButton);
-        panel.add(cancelButton);
-    }
-
     private static void saveReport(JFrame frame, String reportType, String[] user,
                                    JTextField nameField, JComboBox<String> categoryField,
                                    JTextArea descriptionField, JTextField locationField,
@@ -849,21 +906,165 @@ public class Screens {
         }
     }
 
-    private static JPanel createFormPanel() {
-        JPanel panel = new JPanel(new GridLayout(0, 2, 8, 8));
-        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        return panel;
+    private static JFrame createStyledFrame(String title, Dimension preferredSize) {
+        JFrame frame = new JFrame(title);
+        frame.setPreferredSize(preferredSize);
+        frame.setMinimumSize(new Dimension(
+                Math.min(preferredSize.width, 360),
+                Math.min(preferredSize.height, 260)));
+        return frame;
     }
 
-    private static void showFrame(JFrame frame, JPanel panel, int closeOperation) {
+    private static JPanel wrapScreen(String title, String subtitle,
+                                     Component body, Component footer) {
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBorder(new EmptyBorder(18, 20, 18, 20));
+        root.setBackground(Color.WHITE);
+
+        JPanel header = new JPanel(new GridLayout(2, 1, 0, 2));
+        header.setOpaque(false);
+        JLabel titleLabel = new JLabel(title, SwingConstants.LEFT);
+        titleLabel.setFont(TITLE_FONT);
+        JLabel subtitleLabel = new JLabel(subtitle, SwingConstants.LEFT);
+        subtitleLabel.setFont(SUBTITLE_FONT);
+        subtitleLabel.setForeground(new Color(95, 107, 124));
+        header.add(titleLabel);
+        header.add(subtitleLabel);
+
+        root.add(header, BorderLayout.NORTH);
+        root.add(body, BorderLayout.CENTER);
+        if (footer != null) {
+            root.add(footer, BorderLayout.SOUTH);
+        }
+        return root;
+    }
+
+    private static JPanel createButtonRow(JButton primary, JButton secondary) {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
+        row.setOpaque(false);
+        if (secondary != null) {
+            row.add(secondary);
+        }
+        if (primary != null) {
+            row.add(primary);
+        }
+        return row;
+    }
+    private static JPanel createButtonRow(JButton button) {
+        return createButtonRow(button, null);
+    }
+
+    private static JTextField createTextField() {
+        JTextField field = new JTextField();
+        field.setFont(BODY_FONT);
+        return field;
+    }
+
+    private static JPasswordField createPasswordField() {
+        JPasswordField field = new JPasswordField();
+        field.setFont(BODY_FONT);
+        return field;
+    }
+
+    private static JTextArea createTextArea(int rows) {
+        JTextArea area = new JTextArea(rows, 24);
+        area.setFont(BODY_FONT);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        return area;
+    }
+
+    private static JCheckBox createCheckBox(String text) {
+        JCheckBox box = new JCheckBox(text);
+        box.setFont(BODY_FONT);
+        box.setOpaque(false);
+        return box;
+    }
+
+    private static JLabel createFieldLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(LABEL_FONT);
+        return label;
+    }
+
+    private static JButton createPrimaryButton(String text) {
+        JButton button = new JButton(text);
+        button.setFont(LABEL_FONT);
+        button.setFocusPainted(false);
+        return button;
+    }
+
+    private static JButton createSecondaryButton(String text) {
+        JButton button = new JButton(text);
+        button.setFont(BODY_FONT);
+        button.setFocusPainted(false);
+        return button;
+    }
+
+    private static void showFrame(JFrame frame, JPanel panel, int closeOperation, JFrame parent) {
         frame.setDefaultCloseOperation(closeOperation);
         frame.setContentPane(panel);
         frame.pack();
-        frame.setLocationRelativeTo(null);
+        if (parent != null) {
+            frame.setLocationRelativeTo(parent);
+        } else {
+            frame.setLocationRelativeTo(null);
+        }
         frame.setVisible(true);
     }
 
     private static void showMessage(JFrame frame, String message, int messageType) {
         JOptionPane.showMessageDialog(frame, message, "CLFMS", messageType);
+    }
+
+    private static final class FormBuilder {
+        private final JPanel panel = new JPanel(new GridBagLayout());
+        private int row = 0;
+
+        private FormBuilder() {
+            panel.setOpaque(false);
+            panel.setBorder(new EmptyBorder(4, 0, 4, 0));
+        }
+
+        private void addRow(String labelText, Component input) {
+            GridBagConstraints labelC = new GridBagConstraints();
+            labelC.gridx = 0;
+            labelC.gridy = row;
+            labelC.anchor = GridBagConstraints.NORTHWEST;
+            labelC.insets = new Insets(6, 0, 6, 12);
+            panel.add(createFieldLabel(labelText), labelC);
+
+            GridBagConstraints inputC = new GridBagConstraints();
+            inputC.gridx = 1;
+            inputC.gridy = row;
+            inputC.weightx = 1.0;
+            inputC.weighty = (input instanceof JScrollPane) ? 0.3 : 0.0;
+            inputC.fill = (input instanceof JScrollPane)
+                    ? GridBagConstraints.BOTH : GridBagConstraints.HORIZONTAL;
+            inputC.insets = new Insets(6, 0, 6, 0);
+            panel.add(input, inputC);
+            row++;
+        }
+
+        private void addReadOnlyRow(String labelText, String value) {
+            JLabel valueLabel = new JLabel(value);
+            valueLabel.setFont(BODY_FONT);
+            addRow(labelText, valueLabel);
+        }
+
+        private void addFullWidth(Component component) {
+            GridBagConstraints c = new GridBagConstraints();
+            c.gridx = 1;
+            c.gridy = row;
+            c.weightx = 1.0;
+            c.anchor = GridBagConstraints.WEST;
+            c.insets = new Insets(2, 0, 6, 0);
+            panel.add(component, c);
+            row++;
+        }
+
+        private JPanel panel() {
+            return panel;
+        }
     }
 }
