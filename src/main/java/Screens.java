@@ -9,11 +9,15 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Window;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import javax.swing.BorderFactory;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -42,6 +46,13 @@ public class Screens{
     private static final Font BODY_FONT = new Font("SansSerif", Font.PLAIN, 13);
     private static final Color SURFACE_CARD = new Color(246, 248, 251);
     private static final Color BORDER_SOFT = new Color(214, 220, 229);
+    private static final String[] MONTH_NAMES = {
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+    };
+    // Only one menu-level window (search, report, claims, reports) is open at a time.
+    private static JFrame activeWindow;
+    private static final ArrayList<JFrame> activeChildren = new ArrayList<>();
 
     public static void showLoginWindow() {
         JFrame frame = createStyledFrame("CLFMS - Login", new Dimension(420, 310));
@@ -237,7 +248,7 @@ public class Screens{
         JPanel container = wrapScreen("Item Summary Reports",
                 "Live counts across all recorded lost and found entries",
                 grid, createButtonRow(refreshButton, closeButton));
-        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
+        showExclusiveFrame(frame, container, parent);
         refreshReportCounts(frame, user, totalCount, lostCount, foundCount,
                 claimedCount, unresolvedCount);
     }
@@ -288,8 +299,7 @@ public class Screens{
         categoryField.setFont(BODY_FONT);
         JTextArea descriptionField = createTextArea(4);
         JTextField locationField = createTextField();
-        JTextField dateField = createTextField();
-        dateField.setText(LocalDate.now().toString());
+        DatePicker datePicker = new DatePicker(LocalDate.now());
         JTextField privateDetailField = createTextField();
 
         FormBuilder form = new FormBuilder();
@@ -297,21 +307,21 @@ public class Screens{
         form.addRow("Category", categoryField);
         form.addRow("Description", new JScrollPane(descriptionField));
         form.addRow("Location", locationField);
-        form.addRow("Date (YYYY-MM-DD)", dateField);
+        form.addRow("Date", datePicker.panel());
         form.addRow("Private detail (staff check)", privateDetailField);
 
         JButton saveButton = createPrimaryButton("Save Report");
         JButton cancelButton = createSecondaryButton("Cancel");
         saveButton.addActionListener(event -> saveReport(frame, reportType, user,
                 nameField, categoryField, descriptionField, locationField,
-                dateField, privateDetailField));
+                datePicker, privateDetailField));
         cancelButton.addActionListener(event -> frame.dispose());
 
         JPanel container = wrapScreen("Report " + reportType + " Item",
                 "Provide clear details so items can be matched or verified",
                 new JScrollPane(form.panel()), createButtonRow(saveButton, cancelButton));
         frame.getRootPane().setDefaultButton(saveButton);
-        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
+        showExclusiveFrame(frame, container, parent);
     }
 
     private static void showSearchWindow(JFrame parent, String[] user) {
@@ -343,6 +353,12 @@ public class Screens{
 
         JPanel bottomBar = new JPanel(new BorderLayout());
         bottomBar.setOpaque(false);
+        JButton backButton = createSecondaryButton("Back");
+        backButton.addActionListener(event -> frame.dispose());
+        JPanel backRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
+        backRow.setOpaque(false);
+        backRow.add(backButton);
+        bottomBar.add(backRow, BorderLayout.WEST);
         if (isAdmin) {
             bottomBar.add(createAdminActionBar(frame, user, keywordField, categoryField,
                             locationField, dateField, reportTypeField, statusField, table),
@@ -354,7 +370,7 @@ public class Screens{
                 isAdmin ? "Filter entries or select a row to edit, update status, delete, or record a claim"
                         : "Filter by keyword, category, location, date, report type, or status",
                 centerPanel, bottomBar);
-        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
+        showExclusiveFrame(frame, container, parent);
         searchItems(frame, user, keywordField, categoryField, locationField,
                 dateField, reportTypeField, statusField, table);
     }
@@ -531,7 +547,7 @@ public class Screens{
         JPanel container = wrapScreen("Claim Records",
                 "Verified item claims recorded by administrators",
                 new JScrollPane(table), createButtonRow(closeButton));
-        showFrame(frame, container, JFrame.DISPOSE_ON_CLOSE, parent);
+        showExclusiveFrame(frame, container, parent);
         try {
             ArrayList<String[]> claims = Claims.getClaims(isAdmin);
             DefaultTableModel model = (DefaultTableModel) table.getModel();
@@ -876,11 +892,11 @@ public class Screens{
     private static void saveReport(JFrame frame, String reportType, String[] user,
                                    JTextField nameField, JComboBox<String> categoryField,
                                    JTextArea descriptionField, JTextField locationField,
-                                   JTextField dateField, JTextField privateDetailField) {
+                                   DatePicker datePicker, JTextField privateDetailField) {
         try {
             String result = Items.addItem(reportType, nameField.getText(),
                     (String) categoryField.getSelectedItem(), descriptionField.getText(),
-                    locationField.getText(), dateField.getText(),
+                    locationField.getText(), datePicker.getDate(),
                     privateDetailField.getText(), Integer.parseInt(user[Auth.USER_ID]));
             showReportResult(frame, result);
         } catch (SQLException | NumberFormatException exception) {
@@ -1010,11 +1026,126 @@ public class Screens{
         } else {
             frame.setLocationRelativeTo(null);
         }
+        if (parent != null && parent == activeWindow) {
+            activeChildren.add(frame);
+            frame.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowClosed(WindowEvent event) {
+                    activeChildren.remove(frame);
+                }
+            });
+        }
         frame.setVisible(true);
+    }
+
+    private static void showExclusiveFrame(JFrame frame, JPanel panel, JFrame parent) {
+        closeActiveWindow();
+        activeWindow = frame;
+        frame.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent event) {
+                if (activeWindow == frame) {
+                    closeChildWindows();
+                    activeWindow = null;
+                }
+            }
+        });
+        showFrame(frame, panel, JFrame.DISPOSE_ON_CLOSE, parent);
+    }
+
+    private static void closeActiveWindow() {
+        closeChildWindows();
+        JFrame previous = activeWindow;
+        activeWindow = null;
+        if (previous != null) {
+            previous.dispose();
+        }
+    }
+
+    private static void closeChildWindows() {
+        ArrayList<JFrame> children = new ArrayList<>(activeChildren);
+        activeChildren.clear();
+        for (JFrame child : children) {
+            child.dispose();
+        }
     }
 
     private static void showMessage(JFrame frame, String message, int messageType) {
         JOptionPane.showMessageDialog(frame, message, "CLFMS", messageType);
+    }
+
+    private static final class DatePicker {
+        private static final int YEAR_SPAN = 10;
+        private final JComboBox<String> monthBox = new JComboBox<>(MONTH_NAMES);
+        private final JComboBox<Integer> yearBox;
+        private final JComboBox<Integer> dayBox = new JComboBox<>();
+        private final JPanel panel = new JPanel(new GridLayout(1, 3, 8, 0));
+        private boolean updating;
+
+        private DatePicker(LocalDate initial) {
+            int thisYear = LocalDate.now().getYear();
+            Integer[] years = new Integer[YEAR_SPAN + 1];
+            for (int i = 0; i < years.length; i++) {
+                years[i] = thisYear - i;
+            }
+            yearBox = new JComboBox<>(years);
+            monthBox.setFont(BODY_FONT);
+            dayBox.setFont(BODY_FONT);
+            yearBox.setFont(BODY_FONT);
+            panel.setOpaque(false);
+            panel.add(monthBox);
+            panel.add(dayBox);
+            panel.add(yearBox);
+
+            yearBox.setSelectedItem(initial.getYear());
+            monthBox.setSelectedIndex(initial.getMonthValue() - 1);
+            refreshDays(initial.getDayOfMonth());
+            monthBox.addActionListener(event -> refreshDays(selectedDay()));
+            yearBox.addActionListener(event -> refreshDays(selectedDay()));
+        }
+
+        private int selectedDay() {
+            Object day = dayBox.getSelectedItem();
+            return day == null ? 1 : (Integer) day;
+        }
+
+        // Rebuilds the day list for the chosen month/year and blocks future dates.
+        private void refreshDays(int preferredDay) {
+            if (updating) {
+                return;
+            }
+            updating = true;
+            try {
+                LocalDate today = LocalDate.now();
+                int year = (Integer) yearBox.getSelectedItem();
+                int month = monthBox.getSelectedIndex() + 1;
+                if (year == today.getYear() && month > today.getMonthValue()) {
+                    month = today.getMonthValue();
+                    monthBox.setSelectedIndex(month - 1);
+                }
+                int maxDay = YearMonth.of(year, month).lengthOfMonth();
+                if (year == today.getYear() && month == today.getMonthValue()) {
+                    maxDay = Math.min(maxDay, today.getDayOfMonth());
+                }
+                Integer[] days = new Integer[maxDay];
+                for (int i = 0; i < maxDay; i++) {
+                    days[i] = i + 1;
+                }
+                dayBox.setModel(new DefaultComboBoxModel<>(days));
+                dayBox.setSelectedItem(Math.min(preferredDay, maxDay));
+            } finally {
+                updating = false;
+            }
+        }
+
+        private String getDate() {
+            return String.format("%04d-%02d-%02d", (Integer) yearBox.getSelectedItem(),
+                    monthBox.getSelectedIndex() + 1, selectedDay());
+        }
+
+        private JPanel panel() {
+            return panel;
+        }
     }
 
     private static final class FormBuilder {
