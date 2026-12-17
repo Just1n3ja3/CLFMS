@@ -87,7 +87,7 @@ Java 17, Swing, SQLite (through `sqlite-jdbc`), Maven
 Close the app and delete `clfms.db`. This **permanently erases** all accounts, items and claims. A new admin password is generated on the next run.
 
 
- # AI Usage
+ ## AI Usage
 
  - making this readme more presentable.
  - some functions that needs to be connected to the database
