@@ -4,7 +4,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.UUID;
 
 public class Claims {
     static final String RESULT_SUCCESS = "SUCCESS";
@@ -21,13 +20,6 @@ public class Claims {
     static final int COL_PROOF = 5;
     static final int COL_VERIFIED_BY = 6;
     static final int COL_CLAIM_DATE = 7;
-    static final int COL_STUB_CODE = 8;
-
-    private static String lastStubCode = "";
-
-    public static String getLastStubCode() {
-        return lastStubCode;
-    }
 
     public static String recordClaim(int itemId, String claimantName,
                                      String claimantIdNumber, String proof,
@@ -50,12 +42,9 @@ public class Claims {
                     connection.rollback();
                     return result;
                 }
-                String stubCode = "STUB-" + UUID.randomUUID().toString()
-                        .substring(0, 8).toUpperCase();
                 insertClaim(connection, itemId, claimantName, claimantIdNumber,
-                        proof, verifiedBy, stubCode);
+                        proof, verifiedBy);
                 connection.commit();
-                lastStubCode = stubCode;
                 return RESULT_SUCCESS;
             } catch (SQLException exception) {
                 rollback(connection, exception);
@@ -71,8 +60,7 @@ public class Claims {
         String sql = """
                 SELECT claims.id, claims.item_id, items.name,
                        claims.claimant_name, claims.claimant_id_number,
-                       claims.proof, users.full_name, claims.claim_date,
-                       COALESCE(claims.stub_code, '')
+                       claims.proof, users.full_name, claims.claim_date
                 FROM claims
                 JOIN items ON items.id = claims.item_id
                 JOIN users ON users.id = claims.verified_by
@@ -91,8 +79,7 @@ public class Claims {
                         result.getString(COL_CLAIMANT_ID_NUMBER + 1),
                         result.getString(COL_PROOF + 1),
                         result.getString(COL_VERIFIED_BY + 1),
-                        result.getString(COL_CLAIM_DATE + 1),
-                        result.getString(COL_STUB_CODE + 1)
+                        result.getString(COL_CLAIM_DATE + 1)
                 });
             }
             return claims;
@@ -123,14 +110,13 @@ public class Claims {
     }
 
     private static void insertClaim(Connection connection, int itemId, String claimantName,
-                                    String claimantIdNumber, String proof, int verifiedBy,
-                                    String stubCode) throws SQLException {
+                                    String claimantIdNumber, String proof, int verifiedBy)
+            throws SQLException {
         String sql = """
                 INSERT INTO claims (
-                    item_id, claimant_name, claimant_id_number, proof,
-                    verified_by, claim_date, stub_code
+                    item_id, claimant_name, claimant_id_number, proof, verified_by, claim_date
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """;
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, itemId);
@@ -139,7 +125,6 @@ public class Claims {
             statement.setString(4, proof.trim());
             statement.setInt(5, verifiedBy);
             statement.setString(6, LocalDate.now().toString());
-            statement.setString(7, stubCode);
             statement.executeUpdate();
         }
     }

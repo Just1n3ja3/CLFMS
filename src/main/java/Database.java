@@ -17,8 +17,6 @@ public class Database {
     public static void initializeDatabase() throws SQLException, NoSuchAlgorithmException {
         try (Connection connection = openConnection()) {
             createTables(connection);
-            migrateUsersTable(connection);
-            seedStudentRoster(connection);
             ensureDefaultAdmin(connection);
         }
     }
@@ -36,17 +34,10 @@ public class Database {
     }
 
     private static void createTables(Connection connection) throws SQLException {
-        String rosterSql = """
-                CREATE TABLE IF NOT EXISTS student_roster (
-                    student_id TEXT PRIMARY KEY,
-                    full_name TEXT NOT NULL COLLATE NOCASE
-                )
-                """;
         String usersSql = """
                 CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     username TEXT NOT NULL UNIQUE,
-                    student_id TEXT UNIQUE,
                     password_hash TEXT NOT NULL,
                     salt TEXT NOT NULL,
                     full_name TEXT NOT NULL,
@@ -79,60 +70,13 @@ public class Database {
                     proof TEXT NOT NULL,
                     verified_by INTEGER NOT NULL,
                     claim_date TEXT NOT NULL,
-                    stub_code TEXT,
                     FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE RESTRICT,
                     FOREIGN KEY (verified_by) REFERENCES users(id)
                 )
                 """;
-        execute(connection, rosterSql);
         execute(connection, usersSql);
         execute(connection, itemsSql);
         execute(connection, claimsSql);
-    }
-
-    private static void migrateUsersTable(Connection connection) throws SQLException {
-        if (!columnExists(connection, "users", "student_id")) {
-            execute(connection, "ALTER TABLE users ADD COLUMN student_id TEXT");
-            execute(connection,
-                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_student_id ON users(student_id)");
-        }
-        if (!columnExists(connection, "claims", "stub_code")) {
-            execute(connection, "ALTER TABLE claims ADD COLUMN stub_code TEXT");
-        }
-    }
-
-    private static boolean columnExists(Connection connection, String table, String column)
-            throws SQLException {
-        String sql = "PRAGMA table_info(" + table + ")";
-        try (PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet rs = statement.executeQuery()) {
-            while (rs.next()) {
-                if (column.equalsIgnoreCase(rs.getString("name"))) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private static void seedStudentRoster(Connection connection) throws SQLException {
-        String[][] sampleStudents = {
-                {"2025-00001-SP-0", "Juan Dela Cruz"},
-                {"2025-00002-SP-0", "Maria Santos"},
-                {"2025-00003-SP-0", "Alex Reyes"}
-        };
-        String sql = """
-                INSERT OR IGNORE INTO student_roster (student_id, full_name)
-                VALUES (?, ?)
-                """;
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            for (String[] student : sampleStudents) {
-                statement.setString(1, student[0]);
-                statement.setString(2, student[1]);
-                statement.addBatch();
-            }
-            statement.executeBatch();
-        }
     }
 
     private static void execute(Connection connection, String sql) throws SQLException {
@@ -162,17 +106,16 @@ public class Database {
         String password = generatePassword();
         String passwordHash = hashPassword(password, saltBytes);
         String insertSql = """
-                INSERT INTO users (username, student_id, password_hash, salt, full_name, role)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO users (username, password_hash, salt, full_name, role)
+                VALUES (?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement statement = connection.prepareStatement(insertSql)) {
             statement.setString(1, "admin");
-            statement.setString(2, "ADMIN-000");
-            statement.setString(3, passwordHash);
-            statement.setString(4, salt);
-            statement.setString(5, "System Administrator");
-            statement.setString(6, "ADMIN");
+            statement.setString(2, passwordHash);
+            statement.setString(3, salt);
+            statement.setString(4, "System Administrator");
+            statement.setString(5, "ADMIN");
             statement.executeUpdate();
         }
         System.out.println("Initial admin username: admin");

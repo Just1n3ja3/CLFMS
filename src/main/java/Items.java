@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -5,7 +6,6 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 
 public class Items {
     static final String RESULT_SUCCESS = "SUCCESS";
@@ -202,9 +202,9 @@ public class Items {
     }
 
     public static ArrayList<String[]> searchItems(String keyword, String category,
-                                                  String location, String itemDate,
-                                                  String reportType, String status,
-                                                  boolean isAdmin) throws SQLException {
+                                                   String location, String itemDate,
+                                                   String reportType, String status,
+                                                   boolean isAdmin) throws SQLException {
         validateDateFilter(itemDate);
         StringBuilder sql = new StringBuilder(
                 "SELECT id, report_type, name, category, description, location, item_date, status");
@@ -213,7 +213,7 @@ public class Items {
         }
         sql.append(" FROM items WHERE 1 = 1");
         ArrayList<String> parameters = new ArrayList<>();
-        appendKeywordFilter(sql, parameters, keyword, isAdmin);
+        appendKeywordFilter(sql, parameters, keyword);
         appendCategoryFilter(sql, parameters, category);
         appendLocationFilter(sql, parameters, location);
         appendDateFilter(sql, parameters, itemDate);
@@ -230,19 +230,12 @@ public class Items {
     }
 
     private static void appendKeywordFilter(StringBuilder sql, ArrayList<String> parameters,
-                                            String keyword, boolean isAdmin) {
+                                            String keyword) {
         if (!isEmpty(keyword)) {
+            sql.append(" AND (name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\')");
             String pattern = "%" + escapeLike(keyword.trim()) + "%";
-            if (isAdmin) {
-                sql.append(" AND (name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\')");
-                parameters.add(pattern);
-                parameters.add(pattern);
-            } else {
-                sql.append(" AND (name LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\' OR location LIKE ? ESCAPE '\\')");
-                parameters.add(pattern);
-                parameters.add(pattern);
-                parameters.add(pattern);
-            }
+            parameters.add(pattern);
+            parameters.add(pattern);
         }
     }
 
@@ -294,11 +287,7 @@ public class Items {
             while (result.next()) {
                 String[] item = new String[columnCount];
                 for (int column = 0; column < columnCount; column++) {
-                    if (!isAdmin && column == COL_DESCRIPTION) {
-                        item[column] = "Hidden";
-                    } else {
-                        item[column] = result.getString(column + 1);
-                    }
+                    item[column] = result.getString(column + 1);
                 }
                 items.add(item);
             }

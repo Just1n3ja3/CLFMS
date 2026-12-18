@@ -3,7 +3,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
-import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -17,18 +16,13 @@ import java.awt.Image;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.Toolkit;
 import java.awt.Window;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
-import java.net.URI;
-import java.net.URLEncoder;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -58,7 +52,6 @@ import javax.swing.table.JTableHeader;
 public class Screens {
     private static final String APP_TITLE = "PUP San Pedro - Campus Lost and Found Management System";
     private static final String FILTER_ALL = "All";
-    private static final String ADMIN_CLAIM_EMAIL = "lostfound@campus.edu";
     private static final String LOGO_DIR_PATH =
             "C:/Users/PC/Pictures/CLFMS/src/main/java/img";
     private static final String[] LOGO_FILENAMES = {
@@ -73,12 +66,10 @@ public class Screens {
             "July", "August", "September", "October", "November", "December"
     };
 
-    // Uniform large window sizing with responsive screen clamping.
     private static final Dimension STANDARD_WINDOW_SIZE = new Dimension(1260, 780);
     private static final Dimension MIN_WINDOW_SIZE = new Dimension(900, 620);
     private static final int FORM_MAX_WIDTH = 780;
 
-    // High-readability typography.
     private static final Font TITLE_FONT = new Font("SansSerif", Font.BOLD, 22);
     private static final Font SUBTITLE_FONT = new Font("SansSerif", Font.PLAIN, 15);
     private static final Font HEADER_COL_FONT = new Font("SansSerif", Font.BOLD, 14);
@@ -86,7 +77,6 @@ public class Screens {
     private static final Font BODY_FONT = new Font("SansSerif", Font.PLAIN, 15);
     private static final Font STAT_FONT = new Font("SansSerif", Font.BOLD, 30);
 
-    // High-contrast PUP San Pedro palette (Deep Maroon, Rich Gold, Crisp Surfaces).
     private static final Color PUP_MAROON = new Color(110, 14, 14);
     private static final Color PUP_MAROON_DARK = new Color(66, 6, 6);
     private static final Color PUP_MAROON_HOVER = new Color(142, 22, 22);
@@ -105,7 +95,7 @@ public class Screens {
 
     public static void showLoginWindow() {
         JFrame frame = createStyledFrame(APP_TITLE + " - Login");
-        JTextField loginField = createTextField();
+        JTextField usernameField = createTextField();
         JPasswordField passwordField = createPasswordField();
         char defaultEchoChar = passwordField.getEchoChar();
         JCheckBox showPasswordBox = createCheckBox("Show password");
@@ -113,13 +103,13 @@ public class Screens {
                 passwordField.setEchoChar(showPasswordBox.isSelected() ? (char) 0 : defaultEchoChar));
 
         FormBuilder form = new FormBuilder();
-        form.addRow("Student ID / Username", loginField);
+        form.addRow("Username", usernameField);
         form.addRow("Password", passwordField);
         form.addFullWidth(showPasswordBox);
 
         JButton loginButton = createPrimaryButton("Login");
         JButton registerButton = createGoldButton("Create Account");
-        loginButton.addActionListener(event -> login(frame, loginField, passwordField));
+        loginButton.addActionListener(event -> login(frame, usernameField, passwordField));
         registerButton.addActionListener(event -> showRegistrationWindow(frame));
 
         JPanel centeredForm = centerConstrained(createCardPanel(form.panel()), 620);
@@ -131,19 +121,18 @@ public class Screens {
         showPrimaryFrame(frame, container);
     }
 
-    private static void login(JFrame frame, JTextField loginField,
+    private static void login(JFrame frame, JTextField usernameField,
                               JPasswordField passwordField) {
-        String identifier = loginField.getText().trim();
+        String username = usernameField.getText().trim();
         String password = new String(passwordField.getPassword());
-        if (identifier.isEmpty() || password.isBlank()) {
-            showMessage(frame, "Enter both Student ID/username and password.",
-                    JOptionPane.ERROR_MESSAGE);
+        if (username.isEmpty() || password.isBlank()) {
+            showMessage(frame, "Enter both username and password.", JOptionPane.ERROR_MESSAGE);
             return;
         }
         try {
-            String[] user = Auth.login(identifier, password);
+            String[] user = Auth.login(username, password);
             if (user == null) {
-                showMessage(frame, "Invalid credentials.", JOptionPane.ERROR_MESSAGE);
+                showMessage(frame, "Invalid username or password.", JOptionPane.ERROR_MESSAGE);
                 return;
             }
             showMainMenu(user);
@@ -156,7 +145,7 @@ public class Screens {
     private static void showRegistrationWindow(JFrame parent) {
         JFrame frame = createStyledFrame(APP_TITLE + " - Register");
         JTextField fullNameField = createTextField();
-        JTextField studentIdField = createTextField();
+        JTextField usernameField = createTextField();
         JPasswordField passwordField = createPasswordField();
         char defaultEchoChar = passwordField.getEchoChar();
         JCheckBox showPasswordBox = createCheckBox("Show password");
@@ -165,46 +154,42 @@ public class Screens {
 
         FormBuilder form = new FormBuilder();
         form.addRow("Full name", fullNameField);
-        form.addRow("Student ID number", studentIdField);
+        form.addRow("Username", usernameField);
         form.addRow("Password", passwordField);
         form.addFullWidth(showPasswordBox);
 
         JButton registerButton = createPrimaryButton("Register");
         JButton cancelButton = createSecondaryButton("Cancel");
         registerButton.addActionListener(event ->
-                register(frame, fullNameField, studentIdField, passwordField));
+                register(frame, fullNameField, usernameField, passwordField));
         cancelButton.addActionListener(event -> frame.dispose());
 
         JPanel centeredForm = centerConstrained(createCardPanel(form.panel()), 640);
-        JPanel container = wrapScreen("Create Student Account",
-                "Student ID must match the official PUP San Pedro student roster",
+        JPanel container = wrapScreen("Create Account",
+                "Register a standard user account for CLFMS",
                 centeredForm, createButtonRow(registerButton, cancelButton));
         frame.getRootPane().setDefaultButton(registerButton);
         showChildFrame(frame, container, parent);
     }
 
     private static void register(JFrame frame, JTextField fullNameField,
-                                 JTextField studentIdField, JPasswordField passwordField) {
+                                 JTextField usernameField, JPasswordField passwordField) {
         String fullName = fullNameField.getText().trim();
-        String studentId = studentIdField.getText().trim();
+        String username = usernameField.getText().trim();
         String password = new String(passwordField.getPassword());
-        if (fullName.isEmpty() || studentId.isEmpty() || password.isBlank()) {
+        if (fullName.isEmpty() || username.isEmpty() || password.isBlank()) {
             showMessage(frame, "All fields are required.", JOptionPane.ERROR_MESSAGE);
             return;
         }
         try {
-            String result = Auth.registerWithStudentId(fullName, studentId, studentId, password);
-            if (Auth.REGISTER_STUDENT_MISMATCH.equals(result)) {
-                showMessage(frame,
-                        "Student ID number does not match the registered student name.",
-                        JOptionPane.ERROR_MESSAGE);
-            } else if (Auth.REGISTER_DUPLICATE.equals(result)) {
-                showMessage(frame, "That Student ID is already registered.",
+            String result = Auth.register(fullName, username, password);
+            if (Auth.REGISTER_DUPLICATE.equals(result)) {
+                showMessage(frame, "That username is already registered.",
                         JOptionPane.ERROR_MESSAGE);
             } else if (Auth.REGISTER_EMPTY.equals(result)) {
                 showMessage(frame, "All fields are required.", JOptionPane.ERROR_MESSAGE);
             } else {
-                showMessage(frame, "Account created. You can now log in using your Student ID.",
+                showMessage(frame, "Account created. You can now log in.",
                         JOptionPane.INFORMATION_MESSAGE);
                 frame.dispose();
             }
@@ -221,7 +206,7 @@ public class Screens {
         JPanel menuPanel = new JPanel(new GridLayout(0, 1, 14, 14));
         menuPanel.setOpaque(false);
 
-        addSearchButton(menuPanel, frame, "Search Lost & Found Items", user);
+        addSearchButton(menuPanel, frame, "Search Items", user);
         addReportButton(menuPanel, frame, "Report Lost Item", "LOST", user);
         addReportButton(menuPanel, frame, "Report Found Item", "FOUND", user);
         if (isAdmin) {
@@ -240,12 +225,10 @@ public class Screens {
         footer.setOpaque(false);
         footer.add(logoutButton);
 
-        String idInfo = user.length > Auth.USER_STUDENT_ID && user[Auth.USER_STUDENT_ID] != null
-                ? "  •  ID: " + user[Auth.USER_STUDENT_ID] : "";
         JPanel centeredMenu = centerConstrained(createCardPanel(menuPanel), 560);
         JPanel container = wrapScreen(
                 "Welcome, " + user[Auth.USER_FULL_NAME],
-                "Role: " + user[Auth.USER_ROLE] + idInfo,
+                "Role: " + user[Auth.USER_ROLE],
                 centeredMenu, footer);
         showPrimaryFrame(frame, container);
     }
@@ -264,13 +247,13 @@ public class Screens {
     }
 
     private static void addClaimsButton(JPanel panel, JFrame frame, String[] user) {
-        JButton button = createGoldButton("Review Claims & Stubs");
+        JButton button = createGoldButton("Review Claims");
         button.addActionListener(event -> showClaimsWindow(frame, user));
         panel.add(button);
     }
 
     private static void addReportsButton(JPanel panel, JFrame frame, String[] user) {
-        JButton button = createSecondaryButton("View Item Reports");
+        JButton button = createSecondaryButton("View Reports");
         button.addActionListener(event -> showReportsWindow(frame, user));
         panel.add(button);
     }
@@ -298,13 +281,13 @@ public class Screens {
         JButton refreshButton = createPrimaryButton("Refresh Counts");
         refreshButton.addActionListener(event -> refreshReportCounts(frame, user,
                 totalCount, lostCount, foundCount, claimedCount, unresolvedCount));
-        JButton backButton = createSecondaryButton("Back");
-        backButton.addActionListener(event -> frame.dispose());
+        JButton closeButton = createSecondaryButton("Close");
+        closeButton.addActionListener(event -> frame.dispose());
 
         JPanel container = wrapScreen("Item Summary Reports",
                 "Live counts across all recorded lost and found entries",
                 centerConstrained(grid, FORM_MAX_WIDTH + 140),
-                createButtonRow(refreshButton, backButton));
+                createButtonRow(refreshButton, closeButton));
         showExclusiveFrame(frame, container, parent);
         refreshReportCounts(frame, user, totalCount, lostCount, foundCount,
                 claimedCount, unresolvedCount);
@@ -367,16 +350,16 @@ public class Screens {
         form.addRow("Private detail (staff check)", privateDetailField);
 
         JButton saveButton = createPrimaryButton("Save Report");
-        JButton backButton = createSecondaryButton("Back");
+        JButton cancelButton = createSecondaryButton("Cancel");
         saveButton.addActionListener(event -> saveReport(frame, reportType, user,
                 nameField, categoryField, descriptionField, locationField,
                 datePicker, privateDetailField));
-        backButton.addActionListener(event -> frame.dispose());
+        cancelButton.addActionListener(event -> frame.dispose());
 
         JPanel centeredForm = centerConstrained(createCardPanel(form.panel()), FORM_MAX_WIDTH);
         JPanel container = wrapScreen("Report " + reportType + " Item",
                 "Provide clear details so items can be matched or verified",
-                centeredForm, createButtonRow(saveButton, backButton));
+                centeredForm, createButtonRow(saveButton, cancelButton));
         frame.getRootPane().setDefaultButton(saveButton);
         showExclusiveFrame(frame, container, parent);
     }
@@ -406,106 +389,26 @@ public class Screens {
 
         JPanel bottomBar = new JPanel(new BorderLayout());
         bottomBar.setOpaque(false);
-
         JButton backButton = createSecondaryButton("Back");
         backButton.addActionListener(event -> frame.dispose());
         JPanel backRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
         backRow.setOpaque(false);
         backRow.add(backButton);
         bottomBar.add(backRow, BorderLayout.WEST);
-
         if (isAdmin) {
             bottomBar.add(createAdminActionBar(frame, user, keywordField, categoryField,
                             locationField, dateField, reportTypeField, statusField, table),
                     BorderLayout.CENTER);
-        } else {
-            JButton emailAdminButton = createGoldButton("Email Admin to Claim");
-            emailAdminButton.addActionListener(event ->
-                    emailAdminForSelectedItem(frame, user, table));
-            JPanel userActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
-            userActions.setOpaque(false);
-            userActions.add(emailAdminButton);
-            bottomBar.add(userActions, BorderLayout.CENTER);
         }
 
         JPanel container = wrapScreen(
                 isAdmin ? "Manage Campus Items" : "Search Campus Items",
                 isAdmin ? "Filter entries or select a row to edit, update status, delete, or record a claim"
-                        : "Descriptions are hidden for security. Email the admin to verify ownership and get a claim stub.",
+                        : "Filter by keyword, category, location, date, report type, or status",
                 centerPanel, bottomBar);
         showExclusiveFrame(frame, container, parent);
         searchItems(frame, user, keywordField, categoryField, locationField,
                 dateField, reportTypeField, statusField, table);
-    }
-
-    private static void emailAdminForSelectedItem(JFrame parent, String[] user, JTable table) {
-        int selectedRow = table.getSelectedRow();
-        if (selectedRow < 0) {
-            showMessage(parent, "Select an item first.", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        int modelRow = table.convertRowIndexToModel(selectedRow);
-        DefaultTableModel model = (DefaultTableModel) table.getModel();
-        String itemId = String.valueOf(model.getValueAt(modelRow, 0));
-        String itemName = String.valueOf(model.getValueAt(modelRow, 2));
-        String status = String.valueOf(model.getValueAt(modelRow, model.getColumnCount() - 1));
-        if (!"FOUND".equals(status)) {
-            showMessage(parent, "Only FOUND items can be requested for claiming.",
-                    JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        JTextArea detailsArea = createTextArea(5);
-        JScrollPane scrollPane = createScrollPane(detailsArea);
-        scrollPane.setPreferredSize(new Dimension(540, 180));
-        int choice = JOptionPane.showConfirmDialog(parent,
-                scrollPane,
-                "Provide ownership details to email admin (Item #" + itemId + " - " + itemName + ")",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (choice != JOptionPane.OK_OPTION) {
-            return;
-        }
-        String verificationNotes = detailsArea.getText().trim();
-        if (verificationNotes.isEmpty()) {
-            showMessage(parent, "Enter verification details before emailing the admin.",
-                    JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        String studentId = user.length > Auth.USER_STUDENT_ID && user[Auth.USER_STUDENT_ID] != null
-                ? user[Auth.USER_STUDENT_ID] : "N/A";
-        String subject = "CLFMS Claim Request - Item #" + itemId + " (" + itemName + ")";
-        String body = "Student Name: " + user[Auth.USER_FULL_NAME] + "\n"
-                + "Student ID: " + studentId + "\n"
-                + "Item ID: " + itemId + "\n"
-                + "Item Name: " + itemName + "\n\n"
-                + "Ownership Verification Details:\n" + verificationNotes;
-
-        boolean openedMailClient = false;
-        try {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.MAIL)) {
-                String uri = "mailto:" + ADMIN_CLAIM_EMAIL
-                        + "?subject=" + encodeUrl(subject)
-                        + "&body=" + encodeUrl(body);
-                Desktop.getDesktop().mail(new URI(uri));
-                openedMailClient = true;
-            }
-        } catch (Exception ignored) {
-            openedMailClient = false;
-        }
-
-        String draft = "To: " + ADMIN_CLAIM_EMAIL + "\nSubject: " + subject + "\n\n" + body;
-        Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(draft), null);
-
-        String message = openedMailClient
-                ? "Mail draft opened for " + ADMIN_CLAIM_EMAIL + ". A copy was also placed in your clipboard."
-                : "No mail client detected. Email draft copied to clipboard for " + ADMIN_CLAIM_EMAIL + ".";
-        showMessage(parent, message, JOptionPane.INFORMATION_MESSAGE);
-    }
-
-    private static String encodeUrl(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private static JPanel createAdminActionBar(JFrame frame, String[] user,
@@ -516,10 +419,10 @@ public class Screens {
                                                JComboBox<String> statusField, JTable table) {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 6));
         actions.setOpaque(false);
-        JButton claimButton = createGoldButton("Record Claim & Stub");
-        JButton editButton = createPrimaryButton("Edit Item");
-        JButton statusButton = createSecondaryButton("Change Status");
+        JButton editButton = createSecondaryButton("Edit Item");
         JButton deleteButton = createSecondaryButton("Delete Item");
+        JButton statusButton = createSecondaryButton("Change Status");
+        JButton claimButton = createGoldButton("Record Claim");
 
         editButton.addActionListener(event -> editSelectedItem(frame, user, keywordField,
                 categoryField, locationField, dateField, reportTypeField, statusField, table));
@@ -532,10 +435,10 @@ public class Screens {
                 frame, user, keywordField, categoryField, locationField, dateField,
                 reportTypeField, statusField, table));
 
-        actions.add(claimButton);
         actions.add(editButton);
-        actions.add(statusButton);
         actions.add(deleteButton);
+        actions.add(statusButton);
+        actions.add(claimButton);
         return actions;
     }
 
@@ -565,6 +468,7 @@ public class Screens {
                                               JComboBox<String> reportTypeField,
                                               JComboBox<String> statusField, JTable table) {
         JFrame frame = createStyledFrame(APP_TITLE + " - Record Claim");
+
         FormBuilder form = new FormBuilder();
         addClaimItemDetails(form, item);
 
@@ -578,7 +482,7 @@ public class Screens {
         form.addRow("Proof of ownership", createScrollPane(proofField));
         form.addRow("Verification", verifiedField);
 
-        JButton saveButton = createGoldButton("Approve & Issue Stub");
+        JButton saveButton = createGoldButton("Record Claim");
         JButton cancelButton = createSecondaryButton("Cancel");
         saveButton.addActionListener(event -> saveClaim(frame, parent, user, item,
                 claimantNameField, claimantIdField, proofField, verifiedField,
@@ -586,9 +490,10 @@ public class Screens {
                 reportTypeField, statusField, table));
         cancelButton.addActionListener(event -> frame.dispose());
 
-        JPanel centeredForm = centerConstrained(createCardPanel(form.panel()), FORM_MAX_WIDTH + 60);
+        JPanel centeredForm = centerConstrained(
+                createScrollPane(createCardPanel(form.panel())), FORM_MAX_WIDTH + 80);
         JPanel container = wrapScreen("Record Item Claim",
-                "Review item details and confirm claimant verification",
+                "Review item details, enter proof of ownership, and confirm verification",
                 centeredForm, createButtonRow(saveButton, cancelButton));
         frame.getRootPane().setDefaultButton(saveButton);
         showChildFrame(frame, container, parent);
@@ -624,11 +529,26 @@ public class Screens {
                                   JTextField locationField, JTextField dateField,
                                   JComboBox<String> reportTypeField,
                                   JComboBox<String> statusField, JTable table) {
+        String claimantName = claimantNameField.getText().trim();
+        String claimantId = claimantIdField.getText().trim();
+        String proof = proofField.getText().trim();
+        boolean verified = verifiedField.isSelected();
+
+        if (claimantName.isEmpty() || claimantId.isEmpty() || proof.isEmpty()) {
+            showMessage(frame, "Claimant name, ID number, and proof of ownership are required.",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (!verified) {
+            showMessage(frame, "Confirm staff verified ownership before recording the claim.",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
         String result;
         try {
             result = Claims.recordClaim(Integer.parseInt(item[Items.COL_ID]),
-                    claimantNameField.getText(), claimantIdField.getText(),
-                    proofField.getText(), verifiedField.isSelected(),
+                    claimantName, claimantId, proof, verified,
                     Integer.parseInt(user[Auth.USER_ID]),
                     Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]));
         } catch (SQLException | NumberFormatException exception) {
@@ -646,12 +566,7 @@ public class Screens {
 
     private static void showClaimResult(JFrame frame, String result) {
         if (Claims.RESULT_SUCCESS.equals(result)) {
-            String stub = Claims.getLastStubCode();
-            Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(stub), null);
-            showMessage(frame,
-                    "Claim recorded and item set to CLAIMED.\nClaim Stub Code: " + stub
-                            + "\n(Copied to clipboard for campus pickup)",
+            showMessage(frame, "Claim recorded and item status set to CLAIMED.",
                     JOptionPane.INFORMATION_MESSAGE);
         } else if (Claims.RESULT_EMPTY.equals(result)) {
             showMessage(frame, "Claimant name, ID number, and proof are required.",
@@ -678,16 +593,16 @@ public class Screens {
         JFrame frame = createStyledFrame(APP_TITLE + " - Claim Records");
         String[] columns = {
                 "Claim ID", "Item ID", "Item Name", "Claimant Name",
-                "Claimant ID", "Proof", "Verified By", "Claim Date", "Stub Code"
+                "Claimant ID", "Proof", "Verified By", "Claim Date"
         };
         JTable table = createConfiguredTable(columns,
-                new int[] {95, 95, 190, 190, 150, 340, 175, 130, 170}, -1);
-        JButton backButton = createSecondaryButton("Back");
-        backButton.addActionListener(event -> frame.dispose());
+                new int[] {95, 95, 190, 190, 150, 340, 175, 130}, -1);
+        JButton closeButton = createSecondaryButton("Close");
+        closeButton.addActionListener(event -> frame.dispose());
 
-        JPanel container = wrapScreen("Claim Records & Stubs",
-                "Verified item claims and issued campus claim stubs",
-                createScrollPane(table), createButtonRow(backButton));
+        JPanel container = wrapScreen("Claim Records",
+                "Verified item claims recorded by administrators",
+                createScrollPane(table), createButtonRow(closeButton));
         showExclusiveFrame(frame, container, parent);
         try {
             ArrayList<String[]> claims = Claims.getClaims(isAdmin);
@@ -743,20 +658,22 @@ public class Screens {
     }
 
     private static JTable createSearchTable(boolean isAdmin) {
-        if (isAdmin) {
-            String[] columns = {
-                    "ID", "Report Type", "Name", "Category", "Description",
-                    "Location", "Date", "Status", "Private Detail"
-            };
-            int[] widths = {75, 125, 195, 160, 380, 185, 130, 135, 320};
-            return createConfiguredTable(columns, widths, 7);
-        }
-        String[] columns = {
-                "ID", "Report Type", "Name", "Category",
+        String[] publicColumns = {
+                "ID", "Report Type", "Name", "Category", "Description",
                 "Location", "Date", "Status"
         };
-        int[] widths = {75, 130, 240, 180, 230, 135, 140};
-        return createConfiguredTable(columns, widths, 6);
+        String[] columns = publicColumns;
+        int[] widths = {75, 125, 195, 160, 380, 185, 130, 135};
+        if (isAdmin) {
+            columns = new String[publicColumns.length + 1];
+            System.arraycopy(publicColumns, 0, columns, 0, publicColumns.length);
+            columns[Items.COL_PRIVATE_DETAIL] = "Private Detail";
+            int[] adminWidths = new int[widths.length + 1];
+            System.arraycopy(widths, 0, adminWidths, 0, widths.length);
+            adminWidths[Items.COL_PRIVATE_DETAIL] = 320;
+            widths = adminWidths;
+        }
+        return createConfiguredTable(columns, widths, 7);
     }
 
     private static JTable createConfiguredTable(String[] columns, int[] widths, int statusCol) {
@@ -805,25 +722,17 @@ public class Screens {
                     (String) categoryField.getSelectedItem(), locationField.getText(),
                     dateField.getText(), (String) reportTypeField.getSelectedItem(),
                     (String) statusField.getSelectedItem(), isAdmin);
-            DefaultTableModel model = (DefaultTableModel) table.getModel();
-            model.setRowCount(0);
-            for (String[] item : items) {
-                if (isAdmin) {
-                    model.addRow(item);
-                } else {
-                    model.addRow(new String[] {
-                            item[Items.COL_ID],
-                            item[Items.COL_REPORT_TYPE],
-                            item[Items.COL_NAME],
-                            item[Items.COL_CATEGORY],
-                            item[Items.COL_LOCATION],
-                            item[Items.COL_ITEM_DATE],
-                            item[Items.COL_STATUS]
-                    });
-                }
-            }
+            updateSearchTable(table, items);
         } catch (SQLException | IllegalArgumentException exception) {
             showMessage(frame, exception.getMessage(), JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static void updateSearchTable(JTable table, ArrayList<String[]> items) {
+        DefaultTableModel model = (DefaultTableModel) table.getModel();
+        model.setRowCount(0);
+        for (String[] item : items) {
+            model.addRow(item);
         }
     }
 
@@ -877,8 +786,8 @@ public class Screens {
         descriptionField.setText(item[Items.COL_DESCRIPTION]);
         JTextField locationField = createTextField();
         locationField.setText(item[Items.COL_LOCATION]);
-        LocalDate initialDate = parseOrToday(item[Items.COL_ITEM_DATE]);
-        DatePicker datePicker = new DatePicker(initialDate);
+        JTextField dateField = createTextField();
+        dateField.setText(item[Items.COL_ITEM_DATE]);
         JTextField privateDetailField = createTextField();
         privateDetailField.setText(item[Items.COL_PRIVATE_DETAIL]);
 
@@ -889,13 +798,13 @@ public class Screens {
         form.addRow("Category", categoryField);
         form.addRow("Description", createScrollPane(descriptionField));
         form.addRow("Location", locationField);
-        form.addRow("Date", datePicker.panel());
+        form.addRow("Date (YYYY-MM-DD)", dateField);
         form.addRow("Private detail", privateDetailField);
 
         JButton saveButton = createPrimaryButton("Save Changes");
         JButton cancelButton = createSecondaryButton("Cancel");
         saveButton.addActionListener(event -> saveItemEdit(frame, parent, user, item,
-                nameField, categoryField, descriptionField, locationField, datePicker,
+                nameField, categoryField, descriptionField, locationField, dateField,
                 privateDetailField, keywordField, filterCategoryField, filterLocationField,
                 filterDateField, filterReportTypeField, filterStatusField, table));
         cancelButton.addActionListener(event -> frame.dispose());
@@ -908,18 +817,10 @@ public class Screens {
         showChildFrame(frame, container, parent);
     }
 
-    private static LocalDate parseOrToday(String value) {
-        try {
-            return LocalDate.parse(value);
-        } catch (Exception ignored) {
-            return LocalDate.now();
-        }
-    }
-
     private static void saveItemEdit(JFrame frame, JFrame parent, String[] user, String[] item,
                                      JTextField nameField, JComboBox<String> categoryField,
                                      JTextArea descriptionField, JTextField locationField,
-                                     DatePicker datePicker, JTextField privateDetailField,
+                                     JTextField dateField, JTextField privateDetailField,
                                      JTextField keywordField,
                                      JComboBox<String> filterCategoryField,
                                      JTextField filterLocationField, JTextField filterDateField,
@@ -929,7 +830,7 @@ public class Screens {
         try {
             result = Items.editItem(Integer.parseInt(item[Items.COL_ID]), nameField.getText(),
                     (String) categoryField.getSelectedItem(), descriptionField.getText(),
-                    locationField.getText(), datePicker.getDate(), privateDetailField.getText(),
+                    locationField.getText(), dateField.getText(), privateDetailField.getText(),
                     Auth.ROLE_ADMIN.equals(user[Auth.USER_ROLE]));
         } catch (SQLException | NumberFormatException exception) {
             showMessage(frame, "Unable to edit item: " + exception.getMessage(),
@@ -1127,7 +1028,7 @@ public class Screens {
         card.setBackground(Color.WHITE);
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER_SOFT),
-                new EmptyBorder(24, 28, 24, 28)));
+                new EmptyBorder(20, 24, 20, 24)));
         card.add(inner, BorderLayout.CENTER);
         return card;
     }
