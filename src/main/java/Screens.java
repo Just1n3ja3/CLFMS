@@ -575,7 +575,9 @@ public class Screens {
 
         form.addRow("Claimant name", claimantNameField);
         form.addRow("Claimant ID number", claimantIdField);
-        form.addRow("Proof of ownership", createScrollPane(proofField));
+        JScrollPane proofScrollPane = createScrollPane(proofField);
+        proofScrollPane.setPreferredSize(new Dimension(540, 100));
+        form.addRow("Proof of ownership", proofScrollPane);
         form.addRow("Verification", verifiedField);
 
         JButton saveButton = createGoldButton("Approve & Issue Stub");
@@ -587,9 +589,11 @@ public class Screens {
         cancelButton.addActionListener(event -> frame.dispose());
 
         JPanel centeredForm = centerConstrained(createCardPanel(form.panel()), FORM_MAX_WIDTH + 60);
+        JScrollPane scrollableForm = createScrollPane(centeredForm);
+        scrollableForm.setPreferredSize(new Dimension(FORM_MAX_WIDTH + 60, 520));
         JPanel container = wrapScreen("Record Item Claim",
                 "Review item details and confirm claimant verification",
-                centeredForm, createButtonRow(saveButton, cancelButton));
+                scrollableForm, createButtonRow(saveButton, cancelButton));
         frame.getRootPane().setDefaultButton(saveButton);
         showChildFrame(frame, container, parent);
     }
