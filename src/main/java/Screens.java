@@ -113,7 +113,7 @@ public class Screens {
                 passwordField.setEchoChar(showPasswordBox.isSelected() ? (char) 0 : defaultEchoChar));
 
         FormBuilder form = new FormBuilder();
-        form.addRow("Student ID / Username", loginField);
+        form.addRow("Student ID", loginField);
         form.addRow("Password", passwordField);
         form.addFullWidth(showPasswordBox);
 
@@ -136,7 +136,7 @@ public class Screens {
         String identifier = loginField.getText().trim();
         String password = new String(passwordField.getPassword());
         if (identifier.isEmpty() || password.isBlank()) {
-            showMessage(frame, "Enter both Student ID/username and password.",
+            showMessage(frame, "Enter both Student ID and password.",
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -177,7 +177,7 @@ public class Screens {
 
         JPanel centeredForm = centerConstrained(createCardPanel(form.panel()), 640);
         JPanel container = wrapScreen("Create Student Account",
-                "Student ID must match the official PUP San Pedro student roster",
+                "Enter a unique student ID using 5 to 20 letters, digits, or hyphens",
                 centeredForm, createButtonRow(registerButton, cancelButton));
         frame.getRootPane().setDefaultButton(registerButton);
         showChildFrame(frame, container, parent);
@@ -194,12 +194,12 @@ public class Screens {
         }
         try {
             String result = Auth.registerWithStudentId(fullName, studentId, studentId, password);
-            if (Auth.REGISTER_STUDENT_MISMATCH.equals(result)) {
+            if (Auth.REGISTER_INVALID_ID.equals(result)) {
                 showMessage(frame,
-                        "Student ID number does not match the registered student name.",
+                        "Student ID must be 5 to 20 characters and contain only letters, digits, and hyphens.",
                         JOptionPane.ERROR_MESSAGE);
             } else if (Auth.REGISTER_DUPLICATE.equals(result)) {
-                showMessage(frame, "That Student ID is already registered.",
+                showMessage(frame, "That student ID is already registered.",
                         JOptionPane.ERROR_MESSAGE);
             } else if (Auth.REGISTER_EMPTY.equals(result)) {
                 showMessage(frame, "All fields are required.", JOptionPane.ERROR_MESSAGE);

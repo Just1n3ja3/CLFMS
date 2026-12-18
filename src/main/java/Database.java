@@ -18,7 +18,6 @@ public class Database {
         try (Connection connection = openConnection()) {
             createTables(connection);
             migrateUsersTable(connection);
-            seedStudentRoster(connection);
             ensureDefaultAdmin(connection);
         }
     }
@@ -113,26 +112,6 @@ public class Database {
             }
         }
         return false;
-    }
-
-    private static void seedStudentRoster(Connection connection) throws SQLException {
-        String[][] sampleStudents = {
-                {"2025-00001-SP-0", "Juan Dela Cruz"},
-                {"2025-00002-SP-0", "Maria Santos"},
-                {"2025-00003-SP-0", "Alex Reyes"}
-        };
-        String sql = """
-                INSERT OR IGNORE INTO student_roster (student_id, full_name)
-                VALUES (?, ?)
-                """;
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            for (String[] student : sampleStudents) {
-                statement.setString(1, student[0]);
-                statement.setString(2, student[1]);
-                statement.addBatch();
-            }
-            statement.executeBatch();
-        }
     }
 
     private static void execute(Connection connection, String sql) throws SQLException {

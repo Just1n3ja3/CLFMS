@@ -17,7 +17,7 @@ public class Auth {
     static final String REGISTER_SUCCESS = "SUCCESS";
     static final String REGISTER_EMPTY = "EMPTY";
     static final String REGISTER_DUPLICATE = "DUPLICATE";
-    static final String REGISTER_STUDENT_MISMATCH = "STUDENT_MISMATCH";
+    static final String REGISTER_INVALID_ID = "INVALID_ID";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public static String[] login(String username, String password)
@@ -53,11 +53,6 @@ public class Auth {
         }
     }
 
-    public static String register(String fullName, String username, String password)
-            throws SQLException, NoSuchAlgorithmException {
-        return registerWithStudentId(fullName, username.trim(), username, password);
-    }
-
     public static String registerWithStudentId(String fullName, String studentId,
                                                String username, String password)
             throws SQLException, NoSuchAlgorithmException {
@@ -67,10 +62,13 @@ public class Auth {
         String cleanStudentId = studentId.trim();
         String cleanName = fullName.trim();
         String cleanUsername = isEmpty(username) ? cleanStudentId : username.trim();
+        if (!isValidStudentId(cleanStudentId)) {
+            return REGISTER_INVALID_ID;
+        }
 
         try (Connection connection = Database.openConnection()) {
-            if (!matchesRoster(connection, cleanStudentId, cleanName)) {
-                return REGISTER_STUDENT_MISMATCH;
+            if (isAlreadyRegistered(connection, cleanStudentId, cleanUsername)) {
+                return REGISTER_DUPLICATE;
             }
             byte[] saltBytes = new byte[16];
             RANDOM.nextBytes(saltBytes);
@@ -79,7 +77,7 @@ public class Auth {
             String sql = """
                     INSERT INTO users (username, student_id, password_hash, salt, full_name, role)
                     VALUES (?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(username) DO NOTHING
+                    ON CONFLICT DO NOTHING
                     """;
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, cleanUsername);
@@ -96,18 +94,22 @@ public class Auth {
         }
     }
 
-    private static boolean matchesRoster(Connection connection, String studentId, String fullName)
+    private static boolean isAlreadyRegistered(Connection connection, String studentId,
+                                               String username)
             throws SQLException {
-        String sql = "SELECT full_name FROM student_roster WHERE student_id = ?";
+        String sql = "SELECT 1 FROM users WHERE student_id = ? OR username = ? LIMIT 1";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, studentId);
+            statement.setString(2, username);
             try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) {
-                    return false;
-                }
-                return result.getString("full_name").trim().equalsIgnoreCase(fullName);
+                return result.next();
             }
         }
+    }
+
+    private static boolean isValidStudentId(String studentId) {
+        return studentId.length() >= 5 && studentId.length() <= 20
+                && studentId.matches("[A-Za-z0-9-]+");
     }
 
     private static boolean isEmpty(String value) {
